@@ -71,6 +71,14 @@ class ApiException implements Exception {
 
     final status = e.response?.statusCode;
     Object? data = e.response?.data;
+    // A download asks for raw bytes, so its error body arrives as bytes too. Read them as text to get the server's message.
+    if (data is List<int>) {
+      try {
+        data = utf8.decode(data, allowMalformed: true);
+      } catch (_) {
+        data = null;
+      }
+    }
     // A call made with a plain reply (see ApiClient.postPlain) hands back the error as JSON text. Read it as JSON.
     if (data is String && data.trimLeft().startsWith('{')) {
       try {

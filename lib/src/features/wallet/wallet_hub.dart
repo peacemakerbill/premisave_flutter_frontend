@@ -15,6 +15,7 @@ import '../shared/hub.dart';
 import '../shared/person_widgets.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
+import 'activity_names.dart';
 import 'wallet_accounts.dart';
 import 'wallet_money.dart';
 import 'wallet_screen.dart';
@@ -106,7 +107,14 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
   DateTime? _from;
   DateTime? _to;
 
-  Future<List<Json>> _load() {
+  Future<List<Json>> _load() async {
+    final rows = await _loadKind();
+    if (!mounted) return rows;
+    // Older lines carry a listing or booking id. Show the listing's name instead, which is what people recognise.
+    return ActivityNames.apply(ref.read(listingRepositoryProvider), rows);
+  }
+
+  Future<List<Json>> _loadKind() {
     final repo = ref.read(walletRepositoryProvider);
     switch (_kind) {
       case _Kind.all:
