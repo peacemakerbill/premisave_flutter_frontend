@@ -7,12 +7,15 @@ import 'overview_tone.dart';
 
 /// Something that needs a person's attention: what it is, how serious it feels and a line of detail.
 class OverviewAlert {
-  const OverviewAlert({required this.icon, required this.tone, required this.title, required this.detail});
+  const OverviewAlert({required this.icon, required this.tone, required this.title, required this.detail, this.onTap});
 
   final IconData icon;
   final OverviewTone tone;
   final String title;
   final String detail;
+
+  /// Opens the screen where the alert can be dealt with.
+  final VoidCallback? onTap;
 }
 
 /// Alert cards in as many columns as fit, or a calm "all clear" card when there is nothing to flag.
@@ -59,6 +62,7 @@ class _AlertCard extends StatelessWidget {
       color: color.op(0.07),
       borderColor: color.op(0.32),
       padding: const EdgeInsets.all(18),
+      onTap: alert.onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -74,6 +78,7 @@ class _AlertCard extends StatelessWidget {
               ],
             ),
           ),
+          if (alert.onTap != null) Padding(padding: const EdgeInsets.only(left: 6, top: 8), child: Icon(Icons.chevron_right_rounded, color: context.mutedColor)),
         ],
       ),
     );

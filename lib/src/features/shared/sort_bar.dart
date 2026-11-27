@@ -182,6 +182,7 @@ class SortBar extends StatelessWidget {
     required this.onQuery,
     required this.shown,
     required this.total,
+    this.isDefault = false,
   });
 
   final List<SortOption> options;
@@ -191,6 +192,9 @@ class SortBar extends StatelessWidget {
   final ValueChanged<String> onQuery;
   final int shown;
   final int total;
+
+  /// True while the list is in its automatic order, newest first, because nobody has picked one yet.
+  final bool isDefault;
 
   SortOption? get _current {
     final c = choice;
@@ -251,7 +255,7 @@ class SortBar extends StatelessWidget {
               },
               itemBuilder: (context) {
                 final items = <PopupMenuEntry<String>>[
-                  CheckedPopupMenuItem<String>(value: '', checked: choice == null, child: const Text('Default order')),
+                  CheckedPopupMenuItem<String>(value: '', checked: choice == null || isDefault, child: Text(isDefault ? 'Default order (newest first)' : 'Default order')),
                 ];
                 for (final o in options) {
                   items.add(const PopupMenuDivider(height: 8));

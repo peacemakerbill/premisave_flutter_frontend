@@ -78,10 +78,12 @@ class AdminOverview extends ConsumerWidget {
           child: _Attention(users: users, apps: apps, sec: sec, docs: docs, chat: chat),
         ),
         OverviewColumns(
-          left: OverviewBlock(title: 'People', child: _People(users: users, onRetry: () => ref.invalidate(adminUsersProvider))),
+          left: OverviewBlock(title: 'People', actionLabel: 'See all', onAction: () => context.go('/admin/users'), child: _People(users: users, onRetry: () => ref.invalidate(adminUsersProvider))),
           right: OverviewBlock(
             title: 'Applications',
             subtitle: 'Home Owner applications by status',
+            actionLabel: 'See all',
+            onAction: () => context.go('/staff'),
             child: _Applications(apps: apps, onRetry: () => ref.invalidate(staffStatsProvider)),
           ),
         ),
@@ -91,7 +93,7 @@ class AdminOverview extends ConsumerWidget {
           child: AuditSummaryStrip(),
         ),
         OverviewColumns(
-          left: const OverviewBlock(title: 'Recent activity', child: _Recent()),
+          left: OverviewBlock(title: 'Recent activity', actionLabel: 'See all', onAction: () => context.push('/admin/audit'), child: const _Recent()),
           right: OverviewBlock(
             title: 'Storage and calls',
             subtitle: 'Where files are kept',

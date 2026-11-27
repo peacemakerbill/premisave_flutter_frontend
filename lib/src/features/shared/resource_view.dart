@@ -570,8 +570,21 @@ class _ResourceSectionState extends State<ResourceSection> {
             for (final o in options) {
               if (_choice != null && o.id == _choice!.id) active = o;
             }
+            // Until a person picks another order, the newest records come first: the first date the records carry, descending.
+            var automatic = false;
+            var descending = _choice?.descending ?? false;
+            if (active == null) {
+              for (final o in options) {
+                if (o.kind == SortKind.date) {
+                  active = o;
+                  descending = true;
+                  automatic = true;
+                  break;
+                }
+              }
+            }
             final matching = _query.trim().isEmpty ? all : all.where((m) => itemMatches(m, _query)).toList();
-            final items = sortItems(matching, active, _choice?.descending ?? false);
+            final items = sortItems(matching, active, descending);
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
@@ -581,7 +594,8 @@ class _ResourceSectionState extends State<ResourceSection> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: SortBar(
                         options: options,
-                        choice: active == null ? null : _choice,
+                        choice: active == null ? null : (automatic ? SortChoice(active.id, descending: true) : _choice),
+                        isDefault: automatic,
                         controller: _search,
                         shown: items.length,
                         total: all.length,

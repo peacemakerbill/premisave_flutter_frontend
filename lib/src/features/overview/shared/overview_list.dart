@@ -70,6 +70,32 @@ class OverviewRow extends StatelessWidget {
   }
 }
 
+/// The last row of a list: "See more" with an arrow, opening the full screen the list is a preview of.
+class OverviewMore extends StatelessWidget {
+  const OverviewMore({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.pal.accent)),
+            const SizedBox(width: 4),
+            Icon(Icons.arrow_forward_rounded, size: 18, color: context.pal.accent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Right hand side of a row: a bold value with either a caption or a badge under it.
 class OverviewTrailing extends StatelessWidget {
   const OverviewTrailing({super.key, required this.value, this.caption, this.badge, this.color});

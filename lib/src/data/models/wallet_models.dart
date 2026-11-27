@@ -269,9 +269,12 @@ class BalanceOverview {
 class TopWallet {
   TopWallet.fromJson(Map<String, dynamic> j)
       : accountNumber = strOr(j['accountNumber'], 'Wallet'),
+        userId = str(j['userId']),
         balance = doubleOrNull(j['balance']) ?? 0;
 
+  /// The wallet's account number, which is the owner's email.
   final String accountNumber;
+  final String? userId;
   final double balance;
 }
 
@@ -284,13 +287,17 @@ class AdminDeposit {
         currency = strOr(j['currency'], platformCurrency),
         provider = strOr(j['provider']),
         status = strOr(j['status'], 'PENDING'),
-        createdAt = dateOrNull(j['createdAt']);
+        createdAt = dateOrNull(j['createdAt']),
+        raw = j;
 
   final String id;
   final String? userId;
   final double amount;
   final String currency;
   final String provider;
+
+  /// The whole record, for the detail pop-up.
+  final Map<String, dynamic> raw;
 
   /// PENDING, SUCCESS or FAILED.
   final String status;
