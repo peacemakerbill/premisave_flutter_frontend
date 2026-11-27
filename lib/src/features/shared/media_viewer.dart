@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/files/file_fetch.dart' show PreviewCache;
+import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/file_ref.dart';
