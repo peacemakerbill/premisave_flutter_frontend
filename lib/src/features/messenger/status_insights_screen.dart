@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/palette.dart';
 import '../../core/utils/formatters.dart';
@@ -64,6 +65,7 @@ class StatusInsightsScreen extends ConsumerWidget {
           title: Text(p.user.name, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: p.at == null ? null : Text(timeAgo(p.at)),
           trailing: p.emoji == null ? null : Text(p.emoji ?? '', style: const TextStyle(fontSize: 24)),
+          onTap: p.user.id.isEmpty ? null : () => context.push('/people/${p.user.id}'),
         );
       },
     );
@@ -81,6 +83,7 @@ class StatusInsightsScreen extends ConsumerWidget {
           title: Text(a?.name ?? 'Member', style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${c.content}\n${timeAgo(c.createdAt)}', style: TextStyle(height: 1.35, color: context.pal.ink2)),
           isThreeLine: true,
+          onTap: a == null || a.id.isEmpty ? null : () => context.push('/people/${a.id}'),
           trailing: c.canDelete
               ? IconButton(
                   tooltip: 'Delete comment',

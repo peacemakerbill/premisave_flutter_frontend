@@ -11,6 +11,7 @@ import '../../../state/data_providers.dart';
 import '../../../state/overview_providers.dart';
 import '../../../state/session_controller.dart';
 import '../../application/application_widgets.dart';
+import '../../shared/person_widgets.dart';
 import '../shared/overview_widgets.dart';
 
 /// The home owner application queue, for the support team. There is no ticketing service, so this shows the work
@@ -142,7 +143,7 @@ class _Queue extends StatelessWidget {
       children: <Widget>[
         for (final a in items)
           OverviewRow(
-            leading: UserAvatar(initials: initialsOf(a.applicantName.isEmpty ? a.applicantEmail : a.applicantName), size: 42),
+            leading: PersonAvatar(PersonRef(email: a.applicantEmail, name: a.applicantName), size: 42),
             title: a.applicantName.isEmpty ? a.applicantEmail : a.applicantName,
             subtitle: '${a.applicationNumber}. Waiting ${waitingLabel(a.waitingHours)}',
             trailing: StatusPill(a.statusLabel, color: statusTint(a.statusColor), dense: true),

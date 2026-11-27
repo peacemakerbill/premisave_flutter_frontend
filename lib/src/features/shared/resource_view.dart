@@ -9,6 +9,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
 import 'resource_form.dart';
+import 'person_widgets.dart';
 import 'service_widgets.dart';
 import 'sort_bar.dart';
 
@@ -536,7 +537,11 @@ class _RowCard extends StatelessWidget {
       decoration: BoxDecoration(color: context.pal.accent.op(0.12), borderRadius: box),
       child: Icon(row.icon, size: 21, color: context.pal.accent),
     );
-    if (image == null || image.isEmpty) return icon;
+    if (image == null || image.isEmpty) {
+      // A record that names a person shows their picture, and opening it opens their profile.
+      final people = peopleOf(item);
+      return people.isEmpty ? icon : PersonAvatar(people.first.$2, size: 42, fallback: icon);
+    }
     return ClipRRect(
       borderRadius: box,
       child: SizedBox(
@@ -608,7 +613,7 @@ class _ItemSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (header != null) header!(context, item),
+        (header ?? walletRowHeader)(context, item),
         MapDetail(item, hidden: hidden),
         const SizedBox(height: 16),
         ActionBar(

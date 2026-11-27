@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -28,11 +29,14 @@ final personProvider = FutureProvider.family<UserModel?, String>((ref, key) asyn
 
 /// Who is on the other side of a record. Any of the parts may be missing.
 class PersonRef {
-  const PersonRef({this.id, this.email, this.name});
+  const PersonRef({this.id, this.email, this.name, this.picture});
 
   final String? id;
   final String? email;
   final String? name;
+
+  /// A picture the record already carries. The looked-up profile wins when there is one.
+  final String? picture;
 
   bool get isKnown => (id ?? '').isNotEmpty || (email ?? '').isNotEmpty;
 
@@ -49,29 +53,109 @@ class PersonRef {
   }
 }
 
-/// A round profile picture that looks the person up. [size] is its width.
+/// Opens the profile of [person]. When only an email is known the account is looked up first. With [closePopup] the pop-up
+/// the card sits in is closed before the profile opens, so the profile does not appear behind it.
+Future<void> openPerson(BuildContext context, WidgetRef ref, PersonRef person, {bool closePopup = false}) async {
+  var id = person.id ?? '';
+  if (id.isEmpty) {
+    final key = person.key;
+    if (key == null) return;
+    final user = await ref.read(personProvider(key).future);
+    id = user?.id ?? '';
+  }
+  if (!context.mounted) return;
+  if (id.isEmpty) {
+    showToast(context, 'This person has no profile to open.');
+    return;
+  }
+  final router = GoRouter.of(context);
+  if (closePopup) Navigator.of(context).pop();
+  router.push('/people/$id');
+}
+
+/// A round profile picture that looks the person up. [size] is its width. Tapping it opens the person's profile. When
+/// nothing is known about the person, [fallback] is shown if it is given.
 class PersonAvatar extends ConsumerWidget {
-  const PersonAvatar(this.person, {super.key, this.size = 42});
+  const PersonAvatar(this.person, {super.key, this.size = 42, this.tappable = true, this.fallback});
 
   final PersonRef person;
   final double size;
+  final bool tappable;
+  final Widget? fallback;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = person.key;
     final user = key == null ? null : ref.watch(personProvider(key)).valueOrNull;
+    final hasName = (person.name ?? '').isNotEmpty || (person.email ?? '').isNotEmpty;
+    if (user == null && !hasName && fallback != null) return fallback!;
     final name = user == null || user.fullName.trim().isEmpty ? person.label : user.fullName;
-    return UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl, size: size);
+    final avatar = UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl ?? person.picture, size: size);
+    if (!tappable || !person.isKnown) return avatar;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openPerson(context, ref, person),
+        child: avatar,
+      ),
+    );
+  }
+}
+
+/// A person's picture and name in one line, opening their profile when tapped. For text that names a person on a screen of
+/// its own, where there is no list row to hold the picture.
+class PersonLine extends ConsumerWidget {
+  const PersonLine(this.person, {super.key, this.size = 30, this.detail, this.style});
+
+  final PersonRef person;
+  final double size;
+  final String? detail;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = person.key;
+    final user = key == null ? null : ref.watch(personProvider(key)).valueOrNull;
+    final fullName = user?.fullName.trim() ?? '';
+    final name = fullName.isNotEmpty ? fullName : person.label;
+    return InkWell(
+      onTap: person.isKnown ? () => openPerson(context, ref, person) : null,
+      borderRadius: BorderRadius.circular(context.radius(10)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl ?? person.picture, size: size),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style ?? const TextStyle(fontWeight: FontWeight.w700)),
+                  if (detail != null && detail!.isNotEmpty)
+                    Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: context.mutedColor)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
 /// A person's picture, name, username and email, for the top of a detail pop-up. [role] says what they were in the record,
 /// for example "Sent by" or "Received by".
 class PersonCard extends ConsumerWidget {
-  const PersonCard(this.person, {super.key, this.role});
+  const PersonCard(this.person, {super.key, this.role, this.inPopup = true});
 
   final PersonRef person;
   final String? role;
+
+  /// True when the card sits in a pop-up, which is then closed before the profile opens.
+  final bool inPopup;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,7 +168,7 @@ class PersonCard extends ConsumerWidget {
       if (user != null && user.username.isNotEmpty) '@${user.username}',
       if (email != null && email.isNotEmpty) email,
     ];
-    return Container(
+    final card = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -93,7 +177,7 @@ class PersonCard extends ConsumerWidget {
       ),
       child: Row(
         children: <Widget>[
-          UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl, size: 52),
+          UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl ?? person.picture, size: 52),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -107,7 +191,17 @@ class PersonCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (person.isKnown) Icon(Icons.chevron_right_rounded, color: context.mutedColor),
         ],
+      ),
+    );
+    if (!person.isKnown) return card;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openPerson(context, ref, person, closePopup: inPopup),
+        child: card,
       ),
     );
   }
@@ -146,6 +240,78 @@ List<(String, PersonRef)> peopleOf(Map<String, dynamic> m) {
     final email = _text(m['email']) ?? _text(m['accountNumber']);
     if (userId != null || email != null) out.add(('Account holder', PersonRef(id: userId, email: email, name: _text(m['userName']) ?? _text(m['fullName']))));
   }
+  if (out.isEmpty) out.addAll(_namedPeople(m));
+  return out;
+}
+
+/// The parts of a record that can name a person, with the role to show for each. A record names one as `tenantId`,
+/// `tenantEmail`, `tenantName` and `tenantProfilePictureUrl`, or as a nested `tenant` object.
+const Map<String, String> _personRoles = <String, String>{
+  'tenant': 'Tenant',
+  'applicant': 'Applicant',
+  'owner': 'Owner',
+  'homeOwner': 'Home owner',
+  'landlord': 'Landlord',
+  'guest': 'Guest',
+  'booker': 'Booked by',
+  'requester': 'Requested by',
+  'buyer': 'Buyer',
+  'seller': 'Seller',
+  'agent': 'Agent',
+  'manager': 'Manager',
+  'caretaker': 'Caretaker',
+  'reporter': 'Reported by',
+  'assignee': 'Assigned to',
+  'reviewer': 'Reviewer',
+  'author': 'Author',
+  'customer': 'Customer',
+  'occupant': 'Occupant',
+  'host': 'Host',
+  'client': 'Client',
+  'member': 'Member',
+  'payer': 'Paid by',
+  'user': 'User',
+  'createdBy': 'Created by',
+};
+
+String? _firstText(Map<String, dynamic> m, List<String> keys) {
+  for (final k in keys) {
+    final v = _text(m[k]);
+    if (v != null) return v;
+  }
+  return null;
+}
+
+List<(String, PersonRef)> _namedPeople(Map<String, dynamic> m) {
+  final out = <(String, PersonRef)>[];
+  final seen = <String>{};
+  _personRoles.forEach((prefix, role) {
+    PersonRef? person;
+    final inner = m[prefix];
+    if (inner is Map) {
+      final j = Map<String, dynamic>.from(inner);
+      final first = _text(j['firstName']);
+      final last = _text(j['lastName']);
+      person = PersonRef(
+        id: _firstText(j, <String>['id', 'userId']),
+        email: _text(j['email']),
+        name: _firstText(j, <String>['fullName', 'name', 'displayName']) ?? (first == null && last == null ? null : <String>[if (first != null) first, if (last != null) last].join(' ')),
+        picture: _firstText(j, <String>['profilePictureUrl', 'profilePicture', 'picture', 'avatar']),
+      );
+    } else {
+      person = PersonRef(
+        id: _firstText(m, <String>['${prefix}Id', '${prefix}UserId']),
+        email: _text(m['${prefix}Email']),
+        name: _firstText(m, <String>['${prefix}Name', '${prefix}FullName']),
+        picture: _firstText(m, <String>['${prefix}ProfilePictureUrl', '${prefix}ProfilePicture', '${prefix}Picture', '${prefix}Avatar']),
+      );
+    }
+    final known = person.isKnown || (person.name ?? '').isNotEmpty;
+    if (!known) return;
+    // The same person under two names is shown once.
+    final identity = person.key ?? 'name:${person.name}';
+    if (seen.add(identity)) out.add((role, person));
+  });
   return out;
 }
 

@@ -12,6 +12,7 @@ import '../../state/data_providers.dart';
 import '../../state/providers.dart';
 import '../../state/session_controller.dart';
 import '../application/application_widgets.dart';
+import '../shared/person_widgets.dart';
 
 /// Moves staff may make from each status (mirrors the backend rules).
 const Map<String, List<String>> _transitions = <String, List<String>>{
@@ -185,6 +186,8 @@ class _ReviewDetailScreenState extends ConsumerState<ReviewDetailScreen> {
               PCard(
                 child: Column(
                   children: <Widget>[
+                    if (a.applicantEmail.isNotEmpty)
+                      PersonCard(PersonRef(email: a.applicantEmail, name: a.applicantName), role: 'Applicant', inPopup: false),
                     InfoRow('Name', a.applicantName),
                     InfoRow('Email', a.applicantEmail),
                     InfoRow('Phone', a.text('phoneNumber')),

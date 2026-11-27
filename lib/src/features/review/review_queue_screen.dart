@@ -13,6 +13,7 @@ import '../../data/models/application_models.dart';
 import '../../state/data_providers.dart';
 import '../../state/providers.dart';
 import '../application/application_widgets.dart';
+import '../shared/person_widgets.dart';
 import '../shared/resource_form.dart';
 
 /// The review queue for staff: counters that open filtered lists, filters, sorting, and a paged list of applications.
@@ -582,7 +583,7 @@ class _ApplicationTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              UserAvatar(initials: initialsOf(name), size: 44),
+              PersonAvatar(PersonRef(email: item.applicantEmail, name: item.applicantName), size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

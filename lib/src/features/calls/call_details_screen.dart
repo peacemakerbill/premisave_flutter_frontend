@@ -145,6 +145,7 @@ class _CallDetailsScreenState extends ConsumerState<CallDetailsScreen> {
                       leading: UserAvatar(initials: p.initials, imageUrl: p.picture, size: 34),
                       title: Text(p.userId == me ? 'You' : p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(_stateText(p)),
+                      onTap: p.userId.isEmpty || p.userId == me ? null : () => context.push('/people/${p.userId}'),
                     ),
                 ],
               ),
