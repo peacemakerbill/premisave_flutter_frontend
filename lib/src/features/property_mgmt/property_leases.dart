@@ -505,7 +505,7 @@ class _UnitRentTabState extends ConsumerState<UnitRentTab> {
           'Send a notice',
           Icons.campaign_outlined,
           title: 'Send a notice',
-          fields: const <FieldSpec>[
+          fields: <FieldSpec>[
             tenantPicker(repo, helper: 'Leave empty to notify everyone in the unit.'),
             FieldSpec('noticeType', 'Kind of notice', kind: FieldKind.select, required: true, options: noticeTypes),
             FieldSpec('title', 'Title', required: true),
