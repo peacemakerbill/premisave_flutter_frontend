@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/brand.dart';
+import '../../core/theme/palette.dart';
 import 'resource_view.dart';
 
 /// What a sort compares: a date and time, a number, or words.

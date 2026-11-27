@@ -73,6 +73,7 @@ class _Filtered extends StatefulWidget {
   final String emptyTitle;
   final IconData icon;
   final String? intro;
+  final Set<String> hidden;
 
   @override
   State<_Filtered> createState() => _FilteredState();
