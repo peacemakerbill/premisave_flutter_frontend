@@ -8,6 +8,7 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
+import 'media_viewer.dart';
 import 'resource_form.dart';
 import 'person_widgets.dart';
 import 'service_widgets.dart';
@@ -118,6 +119,19 @@ class MapDetail extends StatelessWidget {
         rows.add(MapDetail(inner, hidden: hidden, depth: depth + 1, showIds: showIds));
         return;
       }
+      // A photo is shown as a photo that opens full size, and a PDF as a file that opens in the viewer.
+      if (value is String && looksLikeImageUrl(value)) {
+        rows.add(_PhotoRow(humanize(key), <String>[value], depth));
+        return;
+      }
+      if (value is List && value.isNotEmpty && value.every((e) => e is String && looksLikeImageUrl(e))) {
+        rows.add(_PhotoRow(humanize(key), value.cast<String>(), depth));
+        return;
+      }
+      if (value is String && looksLikePdfUrl(value)) {
+        rows.add(_FileRow(humanize(key), value, depth));
+        return;
+      }
       if (value is List && value.first is Map) {
         rows.add(_Heading(humanize(key), depth));
         var n = 1;
@@ -164,6 +178,76 @@ class _Heading extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(left: 10.0 * depth, top: 14, bottom: 4),
       child: Text(text.toUpperCase(), style: TextStyle(fontSize: 11, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: context.pal.accent)),
+    );
+  }
+}
+
+/// One or more photos in a detail list. Tapping one opens it full size, where it zooms.
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow(this.label, this.urls, this.depth);
+
+  final String label;
+  final List<String> urls;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(10.0 * depth, 8, 0, 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.borderColor.op(0.55)))),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(flex: 2, child: Text(label.replaceAll(RegExp(r' [Uu]rls?$'), ''), style: TextStyle(fontSize: 12.5, color: context.mutedColor))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                children: <Widget>[for (final u in urls.take(12)) TapPhoto(u, width: urls.length == 1 ? 170 : 78, height: urls.length == 1 ? 110 : 78, title: label)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A file in a detail list that opens in the viewer.
+class _FileRow extends StatelessWidget {
+  const _FileRow(this.label, this.url, this.depth);
+
+  final String label;
+  final String url;
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(10.0 * depth, 6, 0, 6),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.borderColor.op(0.55)))),
+      child: Row(
+        children: <Widget>[
+          Expanded(flex: 2, child: Text(label.replaceAll(RegExp(r' [Uu]rls?$'), ''), style: TextStyle(fontSize: 12.5, color: context.mutedColor))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => openFileUrl(context, url),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('Open'),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -604,11 +688,14 @@ class _ItemSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (image != null && image!.isNotEmpty) ...<Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(context.radius(14)),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Image.network(image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          GestureDetector(
+            onTap: () => openImageUrl(context, image!),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(context.radius(14)),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ),
             ),
           ),
           const SizedBox(height: 12),

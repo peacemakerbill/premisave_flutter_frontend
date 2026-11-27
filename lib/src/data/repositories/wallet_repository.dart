@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/network/api_client.dart';
 import '../models/json_utils.dart';
 import '../models/listing_models.dart';
@@ -220,6 +222,11 @@ class WalletRepository {
 
   Future<Map<String, dynamic>> merchantApplication(String id) async =>
       unwrapMap(await _api.get('/wallet/merchant-applications/${Uri.encodeComponent(id)}'));
+
+  /// The bytes of one file attached to an application that names this wallet.
+  Future<Uint8List> merchantApplicationDocument(String applicationId, String documentId) => _api.download(
+        '/wallet/merchant-applications/${Uri.encodeComponent(applicationId)}/documents/${Uri.encodeComponent(documentId)}/content',
+      );
 
   Future<List<Map<String, dynamic>>> merchantNumbers() async => rows(await _api.get('/wallet/merchant-numbers'));
 

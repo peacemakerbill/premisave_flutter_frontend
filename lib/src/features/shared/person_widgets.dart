@@ -195,10 +195,16 @@ class PersonLine extends ConsumerWidget {
 /// A person's picture, name, username and email, for the top of a detail pop-up. [role] says what they were in the record,
 /// for example "Sent by" or "Received by".
 class PersonCard extends ConsumerWidget {
-  const PersonCard(this.person, {super.key, this.role, this.inPopup = true});
+  const PersonCard(this.person, {super.key, this.role, this.inPopup = true, this.details = const <String>[], this.badges = const <Widget>[]});
 
   final PersonRef person;
   final String? role;
+
+  /// More lines under the name, for example what they did in the record.
+  final List<String> details;
+
+  /// Small tags under the lines, for example the team they belong to.
+  final List<Widget> badges;
 
   /// True when the card sits in a pop-up, which is then closed before the profile opens.
   final bool inPopup;
@@ -232,8 +238,9 @@ class PersonCard extends ConsumerWidget {
                 if (role != null)
                   Text(role!, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: context.mutedColor)),
                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-                for (final l in lines)
+                for (final l in <String>[...lines, ...details])
                   Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+                if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 4, children: badges)),
               ],
             ),
           ),

@@ -8,6 +8,7 @@ import '../../core/utils/money.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import '../shared/resource_form.dart';
+import 'merchant_application_view.dart';
 import '../shared/resource_view.dart';
 
 Future<void> _open(String? url) async {
@@ -450,11 +451,14 @@ class MerchantTab extends ConsumerWidget {
                   intro: 'Applications to accept payments. Start one from the Developers portal.',
                   emptyTitle: 'No applications',
                   emptyIcon: Icons.storefront_outlined,
+                  // The header shows the applicant, the files, the steps and the timeline, so the plain list leaves them out.
+                  hidden: const <String>{'applicant', 'applicantName', 'applicantEmail', 'applicantRole', 'submittedVia', 'documents', 'timeline', 'progress'},
                   row: RowView(
                     icon: Icons.storefront_outlined,
                     title: (m) => pick(m, <String>['businessName', 'tradingName', 'name'], 'Application'),
                     subtitle: (m) => <String>[sentence(pick(m, <String>['status'])), pick(m, <String>['country'])].where((e) => e.isNotEmpty).join(' - '),
                     status: (m) => pick(m, <String>['status']),
+                    header: (context, m) => ApplicationHeader(m),
                   ),
                 ),
                 ResourceSection(

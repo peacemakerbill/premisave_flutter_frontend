@@ -11,6 +11,7 @@ import '../../data/models/json_utils.dart';
 import '../../data/repositories/developer_repository.dart';
 import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import '../../state/providers.dart';
+import '../shared/media_viewer.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 
@@ -302,18 +303,15 @@ class _DocumentsTab extends ConsumerWidget {
           'View',
           Icons.visibility_outlined,
           run: (m, _) async {
-            final bytes = await repo.downloadApplicationDocument(businessId, pick(m, <String>['documentId']));
+            final documentId = pick(m, <String>['documentId']);
             final type = pick(m, <String>['contentType']);
-            if (!context.mounted) return;
-            await showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(pick(m, <String>['fileName'], 'Document')),
-                content: type.startsWith('image/')
-                    ? InteractiveViewer(child: Image.memory(bytes, errorBuilder: (_, __, ___) => const Text('This image could not be shown.')))
-                    : Text('${formatBytesShort(bytes.length)} downloaded. A $type file cannot be previewed here.'),
-                actions: <Widget>[TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))],
-              ),
+            // Images zoom and PDFs scroll page by page in the same viewer the chat uses.
+            await openProtectedFile(
+              context,
+              key: 'business-doc:$businessId:$documentId',
+              name: pick(m, <String>['fileName'], 'Document'),
+              mime: type.isEmpty ? null : type,
+              load: () => repo.downloadApplicationDocument(businessId, documentId),
             );
           },
         ),

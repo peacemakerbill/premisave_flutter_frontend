@@ -200,7 +200,13 @@ class _ImageBody extends ConsumerWidget {
         builder: (_, b) => Center(child: InteractiveViewer(maxScale: 6, child: Image.memory(b, fit: BoxFit.contain, errorBuilder: (_, __, ___) => broken()))),
       );
     }
-    if (url == null) return Center(child: broken());
+    if (url == null) {
+      // A photo the server only gives to a signed in person is read from the preview cache.
+      return _BytesBody(
+        file: file,
+        builder: (_, b) => Center(child: InteractiveViewer(maxScale: 6, child: Image.memory(b, fit: BoxFit.contain, errorBuilder: (_, __, ___) => broken()))),
+      );
+    }
     return Center(
       child: InteractiveViewer(
         maxScale: 6,
