@@ -771,8 +771,11 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           title: 'Look up a business',
           page: (_) => AskThenShow(
             fields: const <FieldSpec>[
-              FieldSpec('identifierType', 'Identifier type', required: true, hint: '4', helper: '1 is MSISDN, 2 is a till, 4 is a shortcode.'),
-              FieldSpec('identifier', 'Identifier', required: true),
+              FieldSpec('identifierType', 'Identifier type', kind: FieldKind.select, required: true, initial: '4', options: <String, String>{
+                '4': 'Shortcode (paybill or business number)',
+                '2': 'Till number',
+              }),
+              FieldSpec('identifier', 'Shortcode or till number', required: true, hint: '600992', helper: 'The number registered to the business you want to look up.'),
             ],
             submitLabel: 'Look up',
             fetch: repo.adminQueryOrgInfo,

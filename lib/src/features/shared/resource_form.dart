@@ -348,28 +348,33 @@ class _ResourceFormState extends State<ResourceForm> {
     _errors.clear();
     final body = <String, dynamic>{};
     for (final f in widget.fields) {
+      // A country code box is checked on its own, before the kinds that only read text, so no other box can reach it.
+      if (f.kind == FieldKind.countryCode) {
+        final typed = _text[f.key]!.text.trim();
+        if (typed.isEmpty) {
+          if (f.required) {
+            _errors[f.key] = '${f.label} is required.';
+          } else if (f.clearable && digValue(widget.initial, f.key) != null) {
+            _putValue(body, f.key, '');
+          }
+        } else {
+          final code = Country.byName(typed)?.code ?? (typed.length == 2 ? Country.byCode(typed)?.code : null);
+          if (code == null) {
+            _errors[f.key] = 'Choose a country from the list.';
+          } else {
+            _putValue(body, f.key, code);
+          }
+        }
+        continue;
+      }
       switch (f.kind) {
+        case FieldKind.countryCode:
+          break;
         case FieldKind.text:
         case FieldKind.multiline:
         case FieldKind.email:
         case FieldKind.phone:
         case FieldKind.password:
-        case FieldKind.countryCode:
-          final typed = _text[f.key]!.text.trim();
-          if (typed.isEmpty) {
-            if (f.required) {
-              _errors[f.key] = '${f.label} is required.';
-            } else if (f.clearable && digValue(widget.initial, f.key) != null) {
-              _putValue(body, f.key, '');
-            }
-          } else {
-            final code = Country.byName(typed)?.code ?? (typed.length == 2 ? Country.byCode(typed)?.code : null);
-            if (code == null) {
-              _errors[f.key] = 'Choose a country from the list.';
-            } else {
-              _putValue(body, f.key, code);
-            }
-          }
         case FieldKind.country:
         case FieldKind.address:
           final raw = _text[f.key]!.text;
