@@ -15,6 +15,7 @@ import '../../state/service_providers.dart';
 import '../places/address_search_field.dart';
 import '../places/country_field.dart';
 import '../shared/service_widgets.dart';
+import 'listing_widgets.dart';
 
 /// The most photos a listing can have, and the most the listing service accepts in one request.
 const int maxListingPhotos = 20;
@@ -50,6 +51,11 @@ class ListingFormSheet extends ConsumerStatefulWidget {
 class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
   final Map<String, TextEditingController> _c = <String, TextEditingController>{};
   final List<LocalFile> _photos = <LocalFile>[];
+
+  /// The photos the listing already has, the ones taken off in this form (removed when the form is saved) and the cover.
+  final List<String> _existing = <String>[];
+  final List<String> _removed = <String>[];
+  String? _cover;
   final Map<String, bool> _flags = <String, bool>{};
   String _category = 'SHORT_TERM_RENTAL';
   String? _policy;
@@ -71,6 +77,10 @@ class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
     final e = widget.existing;
     if (e == null) return;
     _category = (e['category'] ?? _category).toString();
+    final urls = e['imageUrls'];
+    if (urls is List) _existing.addAll(urls.map((u) => '$u').where((u) => u.isNotEmpty));
+    final cover = e['mainImageUrl'];
+    if (cover is String && cover.isNotEmpty) _cover = cover;
     for (final key in const <String>[
       'title', 'description', 'city', 'country', 'address', 'pricePerNight', 'pricePerDay', 'price', 'maxGuests', 'bedrooms',
       'bathrooms', 'minLeaseMonths', 'tenantRequirements', 'propertyType', 'floors', 'plotSize', 'sizeInAcres', 'landUseType',
@@ -168,7 +178,7 @@ class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
       final added = <LocalFile>[];
       var skipped = 0;
       for (final x in picked) {
-        if (_photos.length + added.length >= maxListingPhotos) {
+        if (_existing.length + _photos.length + added.length >= maxListingPhotos) {
           skipped++;
           continue;
         }
@@ -310,6 +320,12 @@ class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
       if (_editing) {
         final changes = Map<String, dynamic>.of(result.details!)..remove('category');
         final text = await repo.updateListing(_listingId, changes, photos: _photos);
+        // The new photos are on the listing now, so a retry after a failed removal must not send them again.
+        _photos.clear();
+        for (final url in List<String>.of(_removed)) {
+          await repo.removeImage(_listingId, _fileIdOf(url));
+          _removed.remove(url);
+        }
         message = text.isEmpty ? 'Listing updated' : text;
       } else {
         message = (await repo.createListing(result.details!, _photos)).message;
@@ -433,18 +449,37 @@ class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
         ),
         _field('city', 'City or town', optional: true, icon: Icons.location_city_outlined),
         ..._details(),
-        Text(_editing ? 'Add photos' : 'Photos', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.mutedColor)),
+        Text('Photos', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: context.mutedColor)),
         const SizedBox(height: 8),
         _Photos(
+          existing: _existing,
+          cover: _cover,
           photos: _photos,
           busy: _busy,
+          canAdd: _existing.length + _photos.length < maxListingPhotos,
           onAdd: _pickPhotos,
           onRemove: (i) => setState(() => _photos.removeAt(i)),
+          onRemoveExisting: (i) => setState(() => _removed.add(_existing.removeAt(i))),
         ),
+        if (_removed.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    _removed.length == 1 ? '1 photo will be removed when you save.' : '${_removed.length} photos will be removed when you save.',
+                    style: TextStyle(fontSize: 12.5, color: pal.ink3),
+                  ),
+                ),
+                TextButton(onPressed: _busy ? null : () => setState(() { _existing.addAll(_removed); _removed.clear(); }), child: const Text('Undo')),
+              ],
+            ),
+          ),
         const SizedBox(height: 6),
         Text(
           _editing
-              ? 'Photos added here join the ones already on the listing. Use Photos in the listing menu to remove, reorder or choose the cover.'
+              ? 'The photos the listing has now are shown first. Tap the cross on one to remove it when you save. New photos join them. Use Photos in the listing menu to reorder or choose the cover.'
               : 'Up to $maxListingPhotos photos. The first one is the cover. Once it is approved, promote it so clients can find it.',
           style: TextStyle(fontSize: 12.5, height: 1.45, color: pal.ink3),
         ),
@@ -456,13 +491,32 @@ class _ListingFormSheetState extends ConsumerState<ListingFormSheet> {
   }
 }
 
-class _Photos extends StatelessWidget {
-  const _Photos({required this.photos, required this.busy, required this.onAdd, required this.onRemove});
+/// The part after the last slash of a stored photo address, which is how the listing service names a photo.
+String _fileIdOf(String url) {
+  final parts = url.split('?').first.split('/').where((p) => p.isNotEmpty).toList();
+  return parts.isEmpty ? url : parts.last;
+}
 
+class _Photos extends StatelessWidget {
+  const _Photos({
+    required this.existing,
+    required this.cover,
+    required this.photos,
+    required this.busy,
+    required this.canAdd,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onRemoveExisting,
+  });
+
+  final List<String> existing;
+  final String? cover;
   final List<LocalFile> photos;
   final bool busy;
+  final bool canAdd;
   final VoidCallback onAdd;
   final void Function(int index) onRemove;
+  final void Function(int index) onRemoveExisting;
 
   @override
   Widget build(BuildContext context) {
@@ -471,6 +525,46 @@ class _Photos extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: <Widget>[
+        for (var i = 0; i < existing.length; i++)
+          SizedBox(
+            width: 84,
+            height: 84,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(context.radius(10)),
+                  child: Image.network(
+                    listingImageUrl(existing[i]) ?? existing[i],
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(color: pal.accentSoft, child: Icon(Icons.broken_image_outlined, color: pal.accent)),
+                  ),
+                ),
+                if (existing[i] == cover || ((cover ?? '').isEmpty && i == 0))
+                  Positioned(
+                    left: 4,
+                    bottom: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                      child: const Text('Cover', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                    ),
+                  ),
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: InkWell(
+                    onTap: busy ? null : () => onRemoveExisting(i),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                      child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         for (var i = 0; i < photos.length; i++)
           SizedBox(
             width: 84,
@@ -497,7 +591,7 @@ class _Photos extends StatelessWidget {
               ],
             ),
           ),
-        if (photos.length < maxListingPhotos)
+        if (canAdd)
           InkWell(
             onTap: busy ? null : onAdd,
             borderRadius: BorderRadius.circular(context.radius(10)),

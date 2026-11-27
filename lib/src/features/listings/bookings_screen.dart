@@ -8,7 +8,14 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/listing_models.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../shared/person_widgets.dart';
 import '../shared/service_widgets.dart';
+
+/// The guest or host of a booking, with the picture and contacts the service sent.
+PersonRef bookingPerson(Map<String, dynamic> m, String? name) {
+  String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+  return PersonRef(id: text(m['id']), email: text(m['email']), name: name, picture: text(m['profilePictureUrl']));
+}
 
 /// Bookings of short stays. [asOwner] switches from the stays the person booked to the stays booked on their listings.
 class BookingsScreen extends ConsumerWidget {
@@ -107,6 +114,7 @@ class _BookingCardState extends ConsumerState<BookingCard> {
     final b = widget.booking;
     final title = ref.watch(listingTitleProvider(b.listingId));
     final who = widget.asOwner ? b.tenantName : b.ownerName;
+    final whoRef = bookingPerson(widget.asOwner ? b.tenant : b.owner, who);
     return PCard(
       margin: const EdgeInsets.only(bottom: 12),
       onTap: () => _open(title.maybeWhen(data: (t) => t, orElse: () => 'Booking')),
@@ -134,10 +142,10 @@ class _BookingCardState extends ConsumerState<BookingCard> {
               Text('${formatDate(b.checkIn)} to ${formatDate(b.checkOut)}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
             ],
           ),
-          if (who != null)
+          if (who != null || whoRef.isKnown)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(widget.asOwner ? 'Guest: $who' : 'Host: $who', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+              padding: const EdgeInsets.only(top: 8),
+              child: PersonLine(whoRef, size: 30, detail: widget.asOwner ? 'Guest' : 'Host'),
             ),
           const SizedBox(height: 8),
           KeyValueLine('Total', formatMoney(b.totalAmount, b.currency), bold: true),
@@ -177,14 +185,16 @@ class _BookingDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (asOwner && (b.tenantName != null || b.tenant.isNotEmpty))
+          PersonCard(bookingPerson(b.tenant, b.tenantName), role: 'Guest'),
+        if (!asOwner && (b.ownerName != null || b.owner.isNotEmpty))
+          PersonCard(bookingPerson(b.owner, b.ownerName), role: 'Host'),
         Align(alignment: Alignment.centerLeft, child: StatusChip(b.status)),
         const SizedBox(height: 12),
         if (b.checkIn != null) KeyValueLine('Check in', formatDate(b.checkIn!)),
         if (b.checkOut != null) KeyValueLine('Check out', formatDate(b.checkOut!)),
         if (nights != null && nights > 0) KeyValueLine('Length of stay', plural(nights, 'night')),
         if (b.units != null && b.units! > 1) KeyValueLine('Units', '${b.units}'),
-        if (asOwner && b.tenantName != null) KeyValueLine('Guest', b.tenantName!),
-        if (!asOwner && b.ownerName != null) KeyValueLine('Host', b.ownerName!),
         const Divider(height: 24),
         KeyValueLine('Total', formatMoney(b.totalAmount, b.currency), bold: true),
         if (b.priceUnit != null) KeyValueLine('Priced', sentence(b.priceUnit)),

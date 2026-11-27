@@ -142,7 +142,13 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
           child: ResourceSection(
             refreshKey: '$_status$_bump',
             load: () => _repo.myListingsRaw(status: _status),
-            detail: (m) => _repo.listingRaw(id(m)),
+            detail: (m) async {
+              final d = await _repo.listingRaw(id(m));
+              // The full listing keeps its review status, and the list says ARCHIVED. The pop-up must agree with the list,
+              // or an archived listing offers Archive again instead of Restore.
+              final archived = pick(m, <String>['status']) == 'ARCHIVED' || d['archived'] == true || d['isArchived'] == true;
+              return archived ? <String, dynamic>{...d, 'status': 'ARCHIVED'} : d;
+            },
             emptyTitle: 'No listings here',
             emptyMessage: 'Create a listing, then promote it to make it visible to clients.',
             emptyIcon: Icons.home_work_outlined,

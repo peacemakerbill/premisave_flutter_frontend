@@ -9,41 +9,89 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/user_model.dart';
 import '../../state/providers.dart';
 
-/// A person found by user id (`id:...`) or by email (`email:...`), with their picture. Cached, so a list with the same
-/// person on many rows asks once. It is null when nobody is found or the profile cannot be read, and every widget that
-/// uses it then falls back to initials.
+/// A person looked up from whatever a record knows about them, with their picture. The key is made by [PersonRef.key] and
+/// holds the user id, the email and the id of a property service tenant record, any of which may be empty. They are tried
+/// in that order, because an id that belongs to another service, such as a tenant record, finds nobody in the profile
+/// service and the next one is tried instead. Cached, so a list with the same person on many rows asks once. It is null
+/// when nobody is found, and every widget that uses it then falls back to what the record itself says.
 final personProvider = FutureProvider.family<UserModel?, String>((ref, key) async {
+  final parts = key.split('|');
+  final id = parts[0];
+  var email = parts.length > 1 ? parts[1] : '';
+  final tenantId = parts.length > 2 ? parts[2] : '';
   final profiles = ref.read(profileRepositoryProvider);
-  try {
-    if (key.startsWith('id:')) return await profiles.user(key.substring(3));
-    final email = key.substring(6).toLowerCase();
-    final found = await profiles.search(email);
-    for (final u in found) {
-      if (u.email.toLowerCase() == email) return u;
+  Future<UserModel?> byId(String value) async {
+    try {
+      final u = await profiles.user(value);
+      return u.id.isEmpty ? null : u;
+    } catch (_) {
+      return null;
     }
-  } catch (_) {
-    // A person who cannot be looked up is shown by initials.
+  }
+
+  if (id.isNotEmpty) {
+    final found = await byId(id);
+    if (found != null) return found;
+  }
+  String? recordName;
+  String? recordPhone;
+  if (tenantId.isNotEmpty) {
+    try {
+      final t = await ref.read(propertyRepositoryProvider).tenant(tenantId);
+      final linked = _text(t['userId']);
+      recordName = _text(t['fullName']);
+      recordPhone = _text(t['phoneNumber']);
+      if (email.isEmpty) email = _text(t['email'])?.toLowerCase() ?? '';
+      if (linked != null) {
+        final found = await byId(linked);
+        if (found != null) return found;
+      }
+    } catch (_) {
+      // The tenant record is not readable by this person. The email may still find the account.
+    }
+  }
+  if (email.isNotEmpty) {
+    try {
+      for (final u in await profiles.search(email)) {
+        if (u.email.toLowerCase() == email) return u;
+      }
+    } catch (_) {
+      // A person who cannot be looked up is shown by what the record says.
+    }
+  }
+  if (recordName != null || email.isNotEmpty) {
+    // Not a Premisave account, so there is no picture or profile to open, but the card still has a name and contacts.
+    final names = (recordName ?? '').trim().split(RegExp(r'\s+'));
+    return UserModel(
+      id: '',
+      firstName: names.isEmpty ? '' : names.first,
+      lastName: names.length > 1 ? names.sublist(1).join(' ') : '',
+      email: email,
+      phoneNumber: recordPhone ?? '',
+    );
   }
   return null;
 });
 
 /// Who is on the other side of a record. Any of the parts may be missing.
 class PersonRef {
-  const PersonRef({this.id, this.email, this.name, this.picture});
+  const PersonRef({this.id, this.email, this.name, this.picture, this.tenantId});
 
   final String? id;
+
+  /// The id of a tenant record in the property service. It is not a user id, and finds the person through the tenant.
+  final String? tenantId;
   final String? email;
   final String? name;
 
   /// A picture the record already carries. The looked-up profile wins when there is one.
   final String? picture;
 
-  bool get isKnown => (id ?? '').isNotEmpty || (email ?? '').isNotEmpty;
+  bool get isKnown => (id ?? '').isNotEmpty || (email ?? '').isNotEmpty || (tenantId ?? '').isNotEmpty;
 
   String? get key {
-    if ((id ?? '').isNotEmpty) return 'id:$id';
-    if ((email ?? '').isNotEmpty) return 'email:${email!.toLowerCase()}';
-    return null;
+    if (!isKnown) return null;
+    return '${id ?? ''}|${(email ?? '').toLowerCase()}|${tenantId ?? ''}';
   }
 
   String get label {
@@ -56,13 +104,11 @@ class PersonRef {
 /// Opens the profile of [person]. When only an email is known the account is looked up first. With [closePopup] the pop-up
 /// the card sits in is closed before the profile opens, so the profile does not appear behind it.
 Future<void> openPerson(BuildContext context, WidgetRef ref, PersonRef person, {bool closePopup = false}) async {
-  var id = person.id ?? '';
-  if (id.isEmpty) {
-    final key = person.key;
-    if (key == null) return;
-    final user = await ref.read(personProvider(key).future);
-    id = user?.id ?? '';
-  }
+  final key = person.key;
+  if (key == null) return;
+  // Always looked up, because the id a record holds may belong to another service, such as a tenant record.
+  final user = await ref.read(personProvider(key).future);
+  final id = user?.id ?? '';
   if (!context.mounted) return;
   if (id.isEmpty) {
     showToast(context, 'This person has no profile to open.');
@@ -292,15 +338,22 @@ List<(String, PersonRef)> _namedPeople(Map<String, dynamic> m) {
       final j = Map<String, dynamic>.from(inner);
       final first = _text(j['firstName']);
       final last = _text(j['lastName']);
+      // A tenant record has its own id and a `userId` that points at the account. A profile summary has only `id`, the
+      // account itself. So a map with a `userId` key is a record, and its own id is not an account id.
+      final isRecord = j.containsKey('userId');
       person = PersonRef(
-        id: _firstText(j, <String>['id', 'userId']),
+        id: isRecord ? _text(j['userId']) : _text(j['id']),
+        tenantId: isRecord && prefix == 'tenant' ? _text(j['id']) : null,
         email: _text(j['email']),
         name: _firstText(j, <String>['fullName', 'name', 'displayName']) ?? (first == null && last == null ? null : <String>[if (first != null) first, if (last != null) last].join(' ')),
         picture: _firstText(j, <String>['profilePictureUrl', 'profilePicture', 'picture', 'avatar']),
       );
     } else {
+      // `tenantId` in the property service is the id of a tenant record, not of an account.
+      final plain = _text(m['${prefix}Id']);
       person = PersonRef(
-        id: _firstText(m, <String>['${prefix}Id', '${prefix}UserId']),
+        id: _text(m['${prefix}UserId']) ?? (prefix == 'tenant' ? null : plain),
+        tenantId: prefix == 'tenant' ? plain : null,
         email: _text(m['${prefix}Email']),
         name: _firstText(m, <String>['${prefix}Name', '${prefix}FullName']),
         picture: _firstText(m, <String>['${prefix}ProfilePictureUrl', '${prefix}ProfilePicture', '${prefix}Picture', '${prefix}Avatar']),
@@ -312,6 +365,19 @@ List<(String, PersonRef)> _namedPeople(Map<String, dynamic> m) {
     final identity = person.key ?? 'name:${person.name}';
     if (seen.add(identity)) out.add((role, person));
   });
+  if (out.isEmpty && m.containsKey('userId') && (_text(m['fullName']) != null || _text(m['email']) != null)) {
+    // The record is a person: a tenant record, or an account summary with the account id under `userId`.
+    out.add((
+      m.containsKey('isBlacklisted') ? 'Tenant' : 'Person',
+      PersonRef(
+        id: _text(m['userId']),
+        tenantId: m.containsKey('isBlacklisted') ? _text(m['id']) : null,
+        email: _text(m['email']),
+        name: _text(m['fullName']),
+        picture: _text(m['profilePictureUrl']),
+      ),
+    ));
+  }
   return out;
 }
 

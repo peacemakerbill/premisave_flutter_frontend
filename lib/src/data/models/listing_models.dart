@@ -98,6 +98,8 @@ class BookingModel {
         message = str(j['message']),
         tenantName = _name(asMap(j['tenant'])),
         ownerName = _name(asMap(j['owner'])),
+        tenant = asMap(j['tenant']),
+        owner = asMap(j['owner']),
         cancellationPolicy = str(j['cancellationPolicy']),
         escrowStatus = str(j['escrowStatus']),
         refundAmount = doubleOrNull(j['refundAmount']),
@@ -123,6 +125,10 @@ class BookingModel {
   final String? message;
   final String? tenantName;
   final String? ownerName;
+
+  /// The guest and the host as the service sent them: id, name, email, phone and profile picture.
+  final Map<String, dynamic> tenant;
+  final Map<String, dynamic> owner;
   final String? cancellationPolicy;
   final String? escrowStatus;
   final double? refundAmount;
