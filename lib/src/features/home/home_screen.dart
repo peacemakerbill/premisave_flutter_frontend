@@ -11,6 +11,7 @@ import '../../roles/permissions.dart';
 import '../../roles/role.dart';
 import '../../roles/role_registry.dart';
 import '../../state/data_providers.dart';
+import '../../state/developer_portal.dart';
 import '../../state/session_controller.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -292,13 +293,14 @@ class _StaffGlance extends ConsumerWidget {
   }
 }
 
-class _Workspace extends StatelessWidget {
+class _Workspace extends ConsumerWidget {
   const _Workspace({required this.role});
 
   final Role role;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final developerPortal = ref.watch(developerPortalProvider);
     final items = <Widget>[
       MenuTile(
         icon: Icons.dashboard_outlined,
@@ -323,7 +325,8 @@ class _Workspace extends StatelessWidget {
         MenuTile(icon: Icons.gavel_outlined, title: 'Moderation', subtitle: 'Review listings, bookings and payouts', onTap: () => context.go('/moderation')),
       if (role.can(Capability.lookupAccounts))
         MenuTile(icon: Icons.verified_user_outlined, title: 'M-Pesa name lookup', subtitle: 'Check who an M-Pesa number belongs to', onTap: () => context.go('/lookup')),
-      MenuTile(icon: Icons.code_rounded, title: 'Developer portal', subtitle: 'Apps, API keys, businesses and transfers', onTap: () => context.go('/developers')),
+      if (developerPortal)
+        MenuTile(icon: Icons.code_rounded, title: 'Developer portal', subtitle: 'Apps, API keys, businesses and transfers', onTap: () => context.go('/developers')),
       MenuTile(icon: Icons.info_outline_rounded, title: 'About Premisave', onTap: () => context.push('/home/about')),
       MenuTile(icon: Icons.support_agent_outlined, title: 'Contact us', onTap: () => context.push('/home/contact')),
     ];

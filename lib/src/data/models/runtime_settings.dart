@@ -82,4 +82,5 @@ const List<PlatformService> platformServices = <PlatformService>[
   PlatformService('listing', 'Listings and bookings', 'Properties for sale and rent, bookings, escrow and exchange rates.'),
   PlatformService('property', 'Property management', 'Leases, rent, utilities, maintenance and notices.'),
   PlatformService('messenger', 'Messages and calls', 'Chats, groups, statuses, files and video calls.'),
+  PlatformService('developer', 'Developer portal', 'Show or hide the developer sign in page, dashboard and payments API for businesses.'),
 ];

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/branding/premisave_logo.dart';
@@ -6,14 +7,16 @@ import '../../core/theme/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../../core/theme/hero_backdrop.dart';
 import '../../core/theme/palette.dart';
+import '../../state/developer_portal.dart';
 import '../account/appearance_picker.dart';
 
 /// First screen for signed-out visitors.
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final developerPortal = ref.watch(developerPortalProvider);
     final wide = context.isWide;
     return Scaffold(
       backgroundColor: context.pal.hero,
@@ -55,15 +58,17 @@ class WelcomeScreen extends StatelessWidget {
                       child: const Text('Sign in'),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.center,
-                    child: TextButton.icon(
-                      onPressed: () => context.go('/developers'),
-                      icon: Icon(Icons.code_rounded, size: 18, color: Brand.cream.op(0.85)),
-                      label: Text('Building on Premisave? Developer portal', style: TextStyle(color: Brand.cream.op(0.85), fontWeight: FontWeight.w700)),
+                  if (developerPortal) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.center,
+                      child: TextButton.icon(
+                        onPressed: () => context.go('/developers'),
+                        icon: Icon(Icons.code_rounded, size: 18, color: Brand.cream.op(0.85)),
+                        label: Text('Building on Premisave? Developer portal', style: TextStyle(color: Brand.cream.op(0.85), fontWeight: FontWeight.w700)),
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 18),
                   Row(
                     children: <Widget>[

@@ -7,6 +7,7 @@ import '../../core/theme/brand.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/runtime_settings.dart';
+import '../../state/developer_portal.dart';
 import '../../state/providers.dart';
 import '../shared/resource_form.dart';
 
@@ -20,6 +21,8 @@ IconData _iconFor(String id) {
       return Icons.apartment_rounded;
     case 'messenger':
       return Icons.forum_outlined;
+    case 'developer':
+      return Icons.code_rounded;
     default:
       return Icons.badge_outlined;
   }
@@ -64,7 +67,7 @@ class AdminServicesScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             child: Text(
-              'The developer portal and the Hakikisha C2B service have their own sign in, so their settings are managed on their own pages.',
+              'The Hakikisha C2B service has its own sign in, so its settings are managed on its own page.',
               style: TextStyle(fontSize: 12.5, height: 1.4, color: context.mutedColor),
             ),
           ),
@@ -155,7 +158,11 @@ class _ServiceSettingsScreenState extends ConsumerState<ServiceSettingsScreen> {
     super.dispose();
   }
 
-  void _reload() => ref.invalidate(serviceSettingsProvider(widget.serviceId));
+  void _reload() {
+    ref.invalidate(serviceSettingsProvider(widget.serviceId));
+    // The app shows or hides the developer portal from the same switch, so it hears about the change at once.
+    if (widget.serviceId == 'developer') ref.read(developerPortalProvider.notifier).refresh();
+  }
 
   Future<void> _save(RuntimeSetting s, String value) async {
     final repo = ref.read(runtimeSettingsRepositoryProvider(widget.serviceId));
@@ -172,7 +179,9 @@ class _ServiceSettingsScreenState extends ConsumerState<ServiceSettingsScreen> {
       final ok = await confirmDialog(
         context,
         title: 'Turn off ${s.label}?',
-        message: 'People who try it are told it is unavailable. Nothing already saved is lost, and you can turn it back on at any time.',
+        message: widget.serviceId == 'developer'
+            ? 'The developer sign in page and dashboard disappear from the app, and every portal and payments API endpoint stops answering, so businesses using the API are refused. Accounts, apps and keys are kept, and you can turn it back on at any time.'
+            : 'People who try it are told it is unavailable. Nothing already saved is lost, and you can turn it back on at any time.',
         confirmLabel: 'Turn off',
         danger: true,
       );

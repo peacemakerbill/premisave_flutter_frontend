@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../config/app_config.dart';
+import 'api_client.dart' show TolerantTransformer;
 import 'api_exception.dart';
 
 /// A small HTTP client for a service that does not share the auth-service session: the developer service (its own
@@ -21,6 +22,7 @@ class ServiceClient {
             headers: <String, dynamic>{'Accept': 'application/json'},
           ),
         ) {
+    dio.transformer = TolerantTransformer();
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {

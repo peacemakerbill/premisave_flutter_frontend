@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import '../storage/token_store.dart';
@@ -24,6 +26,8 @@ class ApiClient {
         dio = Dio(_options(baseUrl)),
         _bare = Dio(_options(baseUrl)) {
     dio.interceptors.add(InterceptorsWrapper(onRequest: _onRequest, onError: _onError));
+    dio.transformer = TolerantTransformer();
+    _bare.transformer = TolerantTransformer();
   }
 
   final TokenStore _tokens;
@@ -238,6 +242,29 @@ class ApiClient {
       return res.data;
     } on DioException catch (e) {
       throw ApiException.from(e);
+    }
+  }
+}
+
+Object? _decodeJson(String text) => jsonDecode(text);
+
+/// Reads a reply labelled as JSON, and keeps the text as it is when it is not JSON.
+///
+/// Some endpoints answer with a plain sentence such as "Listing archived" but label it application/json, because the
+/// request asked for JSON. The standard reader fails on that with a format error, and the screen then reports a failure
+/// for a call that worked. Here the sentence is returned as text instead, and every real JSON reply is read as before.
+class TolerantTransformer extends BackgroundTransformer {
+  @override
+  Future<dynamic> transformResponse(RequestOptions options, ResponseBody responseBody) async {
+    if (options.responseType != ResponseType.json) return super.transformResponse(options, responseBody);
+    final contentType = responseBody.headers[Headers.contentTypeHeader]?.first;
+    final text = await super.transformResponse(options.copyWith(responseType: ResponseType.plain), responseBody);
+    if (text is! String || text.trim().isEmpty || !Transformer.isJsonMimeType(contentType)) return text;
+    try {
+      // Large replies are read off the main thread, like the standard reader does.
+      return text.length > 50 * 1024 ? await compute(_decodeJson, text) : jsonDecode(text);
+    } on FormatException {
+      return text;
     }
   }
 }

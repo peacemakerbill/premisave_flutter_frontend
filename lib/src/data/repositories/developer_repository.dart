@@ -18,6 +18,9 @@ class DeveloperRepository {
 
   String _id(String s) => Uri.encodeComponent(s);
 
+  /// Whether an administrator has the developer portal switched on. Anyone can ask, signed in or not.
+  Future<bool> portalEnabled() async => boolOr(unwrapMap(await _api.get('/platform/v1/developer-portal'))['enabled'], true);
+
   /// Signs in and returns the access token. The account is read with [me].
   Future<String> login({required String email, required String password}) async {
     final res = await _api.post('/api/v1/auth/login', body: <String, dynamic>{'email': email, 'password': password});

@@ -82,6 +82,10 @@ final listingApiClientProvider = Provider<ApiClient>((ref) => _sharedSessionClie
 
 final propertyApiClientProvider = Provider<ApiClient>((ref) => _sharedSessionClient(ref, AppConfig.propertyUrl));
 
+/// The developer service as a Premisave administrator reaches it, with the Premisave token, for the portal switch only. The
+/// portal itself uses [developerClientProvider] and the developer accounts.
+final developerPlatformClientProvider = Provider<ApiClient>((ref) => _sharedSessionClient(ref, AppConfig.developerUrl));
+
 final walletRepositoryProvider =
     Provider<WalletRepository>((ref) => WalletRepository(ref.watch(walletApiClientProvider)));
 
@@ -121,7 +125,7 @@ final c2bClientProvider = Provider<ServiceClient>((ref) {
 final c2bRepositoryProvider = Provider<C2bRepository>((ref) => C2bRepository(ref.watch(c2bClientProvider)));
 
 /// The settings of one microservice, for the admin dashboard. Each service has its own address and its own settings path,
-/// so the repository is picked by the service id: auth, wallet, listing, property or messenger.
+/// so the repository is picked by the service id: auth, wallet, listing, property, messenger or developer.
 final runtimeSettingsRepositoryProvider = Provider.family<RuntimeSettingsRepository, String>((ref, id) {
   switch (id) {
     case 'wallet':
@@ -132,6 +136,8 @@ final runtimeSettingsRepositoryProvider = Provider.family<RuntimeSettingsReposit
       return RuntimeSettingsRepository(ref.watch(propertyApiClientProvider), '/api/v1/admin/settings');
     case 'messenger':
       return RuntimeSettingsRepository(ref.watch(messengerApiClientProvider), '/api/admin/settings');
+    case 'developer':
+      return RuntimeSettingsRepository(ref.watch(developerPlatformClientProvider), '/platform/v1/settings');
     case 'auth':
     default:
       return RuntimeSettingsRepository(ref.watch(apiClientProvider), '/admin/settings');

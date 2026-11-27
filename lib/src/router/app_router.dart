@@ -74,6 +74,7 @@ import '../features/review/review_detail_screen.dart';
 import '../features/review/review_queue_screen.dart';
 import '../roles/permissions.dart';
 import '../roles/role_registry.dart';
+import '../state/developer_portal.dart';
 import '../state/session_controller.dart';
 import 'guards.dart';
 import 'transitions.dart';
@@ -101,6 +102,10 @@ const Set<String> _signedOutOnly = <String>{
 
 bool _isAlwaysOpen(String loc) => _alwaysOpen.any((p) => loc == p || loc.startsWith('$p/'));
 
+/// The developer portal pages, and the links in its emails, which are sent on to it.
+bool _isDeveloperPage(String loc) =>
+    loc == '/developers' || loc.startsWith('/developers/') || loc == '/verify-email' || loc == '/link-provider';
+
 /// Bookings belong to clients. A home owner sees the bookings on their listings, under Listings.
 String _bookingsHome(Ref ref) => ref.read(sessionProvider).role.can(Capability.useClientWorkspace) ? '/bookings' : '/listings';
 
@@ -111,6 +116,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     final changedRole = previous?.user?.role != next.user?.role;
     if (changedStatus || changedRole) refresh.value++;
   });
+  // Switching the developer portal off or on changes which pages may be opened.
+  ref.listen<bool>(developerPortalProvider, (previous, next) {
+    if (previous != next) refresh.value++;
+  });
   ref.onDispose(refresh.dispose);
 
   String? redirect(BuildContext context, GoRouterState state) {
@@ -118,6 +127,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     final loc = state.uri.path;
 
     if (session.status == SessionStatus.booting) return loc == '/splash' ? null : '/splash';
+    // An administrator can switch the whole developer portal off. Then none of its pages open, signed in or not.
+    if (_isDeveloperPage(loc) && !ref.read(developerPortalProvider)) return session.isSignedIn ? '/home' : '/welcome';
     if (_isAlwaysOpen(loc)) return null;
 
     if (!session.isSignedIn) {
