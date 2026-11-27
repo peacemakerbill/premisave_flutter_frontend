@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/widgets.dart';
 import '../../data/repositories/profile_repository.dart';
 import '../../state/providers.dart';
 import '../overview/finance/finance_overview.dart';
@@ -13,6 +14,7 @@ import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/sort_bar.dart';
+import 'callbacks_view.dart';
 import 'merchant_review.dart';
 import 'operation_result.dart';
 
@@ -41,6 +43,7 @@ class FinanceHub extends StatelessWidget {
         HubTab('Adjustments', Icons.tune_rounded, (_) => const AdminAdjustmentsTab()),
         HubTab('To resolve', Icons.rule_rounded, (_) => const ReconciliationTab()),
         HubTab('M-Pesa', Icons.phone_iphone_rounded, (_) => const MpesaOperationsTab()),
+        HubTab('Callbacks', Icons.sync_alt_rounded, (_) => const CallbacksTab()),
         HubTab('Gateways', Icons.hub_outlined, (_) => const GatewaysTab()),
         HubTab('Rates', Icons.currency_exchange_rounded, (_) => const RatesTab()),
         HubTab('Merchants', Icons.storefront_outlined, (_) => const MerchantReviewTab()),
@@ -601,10 +604,22 @@ class MpesaOperationsTab extends ConsumerStatefulWidget {
 class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
   int _bump = 0;
 
-  /// Which deployment this is. The C2B simulator is offered only where the service allows it, which is never production.
+  /// Which deployment this is. Simulating a payment is offered only where the service allows it, which is never production.
   Json? _env;
 
-  bool get _simulatorOn => _env?['c2bSimulatorAllowed'] == true;
+  bool get _safaricomSimulation => _env?['c2bSimulatorAllowed'] == true;
+  bool get _localSimulation => _env?['localSimulationAllowed'] == true;
+
+  /// Why simulating is off, in the service's own words, for the screen that replaces the form.
+  String get _simulationBlocked {
+    final env = _env;
+    if (env == null) return 'The deployment could not be read, so simulating is switched off.';
+    final reasons = <String>{
+      pick(env, <String>['localSimulationBlockedReason']),
+      pick(env, <String>['c2bSimulatorBlockedReason']),
+    }..removeWhere((r) => r.isEmpty);
+    return reasons.isEmpty ? 'Simulating payments is not allowed on this deployment.' : reasons.join(' ');
+  }
 
   @override
   void initState() {
@@ -698,23 +713,44 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           title: 'Register C2B links',
           page: (_) => _Query(load: repo.mpesaC2bRegisterUrls, button: 'Register the links with Safaricom'),
         ),
-        // Only where the service allows it: sandbox, staging and development, never production.
-        if (_simulatorOn)
+        // Always listed, so nobody wonders where it went. Where the service does not allow it (production) the page says why.
         ItemAction(
           'Simulate a C2B payment',
           Icons.science_outlined,
           title: 'Simulate a C2B payment',
-          subtitle: 'For testing. This is the ${_env?['environment'] ?? 'test'} environment.',
-          page: (_) => AskThenShow(
-            intro: 'Pretends a customer paid the Pay Bill. The bill reference must be the M-Pesa number saved on a wallet.',
-            fields: const <FieldSpec>[
-              FieldSpec('billRefNumber', 'Bill reference', required: true, hint: '254712345678'),
-              FieldSpec('amount', 'Amount', hint: '100'),
-              FieldSpec('msisdn', 'Paying phone', kind: FieldKind.phone, hint: '254705912645'),
-            ],
-            submitLabel: 'Simulate',
-            fetch: repo.mpesaC2bSimulate,
-          ),
+          subtitle: 'For testing. This is the ${_env?['environment'] ?? 'unknown'} environment.',
+          page: (_) {
+            if (!_safaricomSimulation && !_localSimulation) {
+              return EmptyState(icon: Icons.lock_outline_rounded, title: 'Simulating is switched off here', message: _simulationBlocked);
+            }
+            return AskThenShow(
+              intro: 'Pretends a customer paid the Pay Bill, then lists the validation and confirmation callbacks it produced. '
+                  'The bill reference must be the M-Pesa number saved on a wallet. A local simulation credits that wallet for real, so use it only on test data.',
+              fields: <FieldSpec>[
+                FieldSpec(
+                  'mode',
+                  'How to simulate',
+                  kind: FieldKind.select,
+                  required: true,
+                  initial: _localSimulation ? 'LOCAL' : 'SAFARICOM',
+                  helper: 'Local runs the service\'s own checks and calls nobody. Safaricom asks the Daraja sandbox to call this service, which needs a callback link it can reach.',
+                  options: <String, String>{
+                    if (_localSimulation) 'LOCAL': 'Local test, no Safaricom',
+                    if (_safaricomSimulation) 'SAFARICOM': 'Safaricom sandbox',
+                  },
+                ),
+                const FieldSpec('billRefNumber', 'Bill reference', required: true, hint: '254712345678'),
+                const FieldSpec('amount', 'Amount', hint: '100'),
+                const FieldSpec('msisdn', 'Paying phone', kind: FieldKind.phone, hint: '254705912645'),
+              ],
+              submitLabel: 'Simulate',
+              fetch: (v) async {
+                final answer = await repo.mpesaC2bSimulate(<String, dynamic>{...v});
+                return <String, dynamic>{...answer, '_billRef': v['billRefNumber']};
+              },
+              resultBuilder: (context, answer) => SimulationResult(answer: answer),
+            );
+          },
         ),
         ItemAction('Register pull', Icons.cloud_download_outlined, confirm: 'Register the company shortcode for pulling transactions.', run: (_, __) async {
           await repo.mpesaPullRegister();

@@ -9,11 +9,12 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../shared/resource_view.dart';
+import 'callbacks_view.dart';
 
 /// Safaricom answers some calls (account balance, transaction status, reversal, pulled transactions) in two steps. The
 /// call returns at once with "received", and the real answer arrives later on a callback the service stores. This
-/// widget shows the first reply, then asks for the saved answer every few seconds until it arrives, so the person sees
-/// the answer here and not only in the service log.
+/// widget shows the first reply, then asks for the saved answer every few seconds until it arrives, and lists the
+/// callback itself as it comes in, so the person sees the answer here and not only in the service log.
 class OperationResult extends StatefulWidget {
   const OperationResult({super.key, required this.ack, required this.poll});
 
@@ -124,7 +125,8 @@ class _OperationResultState extends State<OperationResult> {
         icon: Icons.hourglass_bottom_rounded,
         color: Brand.warning,
         title: 'No answer yet',
-        body: 'Safaricom has not called back. It is still saved as pending, and the answer will show under Operations when it arrives.',
+        body: 'Safaricom has not called back. The request stays pending, and its answer will show on the M-Pesa tab when it arrives. '
+            'Check that the callback links are registered and that Safaricom can reach this service from the internet.',
         action: TextButton.icon(onPressed: _again, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Check again')),
       );
     } else {
@@ -143,6 +145,14 @@ class _OperationResultState extends State<OperationResult> {
       children: <Widget>[
         PCard(child: banner),
         if (op != null && _finished) ...<Widget>[const SizedBox(height: 12), OperationOutcome(op: op)],
+        // The callback itself, so what Safaricom sent can be read here and not in the log.
+        const SizedBox(height: 16),
+        CallbackWatch(
+          key: ValueKey<String>('watch-$_id'),
+          q: _id,
+          title: 'Callbacks from Safaricom',
+          waiting: 'Waiting for Safaricom to call the service back with the answer.',
+        ),
       ],
     );
   }

@@ -76,6 +76,8 @@ Color statusColor(String status) {
     case 'CONFIRMED':
     case 'ACTIVE':
     case 'APPROVED':
+    case 'ACCEPTED':
+    case 'PROCESSED':
     case 'RECEIVED':
     case 'OCCUPIED':
     case 'RENEWED':
@@ -85,8 +87,11 @@ Color statusColor(String status) {
     case 'NEEDS_REVIEW':
     case 'RESERVED':
     case 'DRAFT':
+    case 'DUPLICATE':
+    case 'TIMEOUT':
       return Brand.warning;
     case 'FAILED':
+    case 'ERROR':
     case 'CANCELLED':
     case 'REJECTED':
     case 'SUSPENDED':

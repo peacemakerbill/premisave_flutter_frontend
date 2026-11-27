@@ -369,6 +369,22 @@ class WalletRepository {
   Future<Map<String, dynamic>> mpesaC2bSimulate(Map<String, dynamic> body) async =>
       unwrapMap(await _api.post('/payments/mpesa/c2b/simulate', body: body));
 
+  /// What the payment providers sent to the wallet service and what it did about each one, newest first. [since] asks only
+  /// for what arrived after that moment, and [q] for callbacks that mention a word such as a phone number or receipt.
+  Future<List<Map<String, dynamic>>> callbacks({String? provider, String? kind, String? outcome, String? source, String? q, DateTime? since, int size = 50}) async =>
+      rows(await _api.get('/admin/wallet/callbacks', query: compact(<String, dynamic>{
+        'provider': provider,
+        'kind': kind,
+        'outcome': outcome,
+        'source': source,
+        'q': q,
+        'since': since?.toUtc().toIso8601String(),
+        'size': size,
+      })));
+
+  /// One saved callback with the body it carried and the answer the service gave.
+  Future<Map<String, dynamic>> callback(String id) async => unwrapMap(await _api.get('/admin/wallet/callbacks/${Uri.encodeComponent(id)}'));
+
   Future<Map<String, dynamic>> mpesaPullRegister() async => unwrapMap(await _api.post('/admin/wallet/mpesa/pull/register'));
 
   Future<Map<String, dynamic>> mpesaPullQuery(Map<String, dynamic> body) async =>
