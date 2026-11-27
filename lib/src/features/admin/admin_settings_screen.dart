@@ -24,6 +24,17 @@ class AdminSettingsScreen extends ConsumerWidget {
         onRefresh: () async => ref.invalidate(callSettingsProvider),
         children: <Widget>[
           const PageTitle('Settings'),
+          const SectionHeader('Microservices'),
+          MenuGroup(
+            children: <Widget>[
+              MenuTile(
+                icon: Icons.settings_applications_outlined,
+                title: 'Services and environment',
+                subtitle: 'Addresses, limits and feature switches for accounts, wallet, listings, property management and messages. Saved here instead of in .env.',
+                onTap: () => context.push('/admin/services'),
+              ),
+            ],
+          ),
           const SectionHeader('Calls'),
           MenuGroup(
             children: <Widget>[

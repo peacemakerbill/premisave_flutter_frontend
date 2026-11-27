@@ -474,3 +474,11 @@ Released under the [MIT License](LICENSE).
     </td>
   </tr>
 </table>
+
+## Sorting, search and live results
+
+- **Every list built with `ResourceSection`** (finance, property management, developer tools and more) has a search box and a sort menu. The sorts come from the records: every field that holds a date in all of them, every field that holds a number, the title and the status, each in both directions (newest or oldest first, highest or lowest first, A to Z or Z to A). A list can open in a chosen order with `defaultSort: SortChoice('minutesPending', descending: true)` and offer friendlier sorts with `extraSorts`. The code is in `features/shared/sort_bar.dart`. Sorting works on the records already loaded.
+- **Late answers.** `features/wallet/operation_result.dart` shows the immediate acknowledgement of an M-Pesa call, then asks for the saved operation every three seconds (about two and a half minutes at most) and shows Safaricom's answer: account balances as one line per account, status answers field by field, pulled transactions as a list. `AskThenShow` takes a `resultBuilder` for this.
+- **Environment.** The M-Pesa tab asks `GET /admin/wallet/environment` and offers "Simulate a C2B payment" only when the service allows it (never in production).
+- **Staff Applications** (`features/review/review_queue_screen.dart`): the counters open the list behind them and the one that matches the filter is outlined, status chips carry counts, there are ten sort orders (the server sorts), more filters (kind of owner, country, region), richer cards with a documents progress bar, and "Take it" to claim an application without opening it.
+- **Services and environment** (Settings, admin only): `features/admin/admin_services_screen.dart` lists every microservice with its status and opens its settings. Addresses and limits can be saved in the service's database instead of `.env`, features can be switched off, and "Use .env value" goes back. The repository is `data/repositories/runtime_settings_repository.dart`.

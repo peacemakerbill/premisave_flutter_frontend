@@ -8,12 +8,16 @@ import 'resource_view.dart';
 /// A form on the screen itself that asks for a few values and shows what the server answers. For questions such as
 /// "can this amount be refunded" where the answer is the point.
 class AskThenShow extends StatefulWidget {
-  const AskThenShow({super.key, required this.fields, required this.submitLabel, required this.fetch, this.intro});
+  const AskThenShow({super.key, required this.fields, required this.submitLabel, required this.fetch, this.intro, this.resultBuilder});
 
   final List<FieldSpec> fields;
   final String submitLabel;
   final String? intro;
   final Future<Json> Function(Json values) fetch;
+
+  /// Shows the answer in a way of its own, for example one that keeps asking until a late answer arrives. Without it the
+  /// answer is listed field by field.
+  final Widget Function(BuildContext context, Json answer)? resultBuilder;
 
   @override
   State<AskThenShow> createState() => _AskThenShowState();
@@ -21,6 +25,9 @@ class AskThenShow extends StatefulWidget {
 
 class _AskThenShowState extends State<AskThenShow> {
   Json? _answer;
+
+  /// Counts the answers, so a second question starts a fresh result and not the old one's polling.
+  int _round = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -34,12 +41,20 @@ class _AskThenShowState extends State<AskThenShow> {
           popOnSuccess: false,
           onSubmit: (values) async {
             final r = await widget.fetch(values);
-            if (mounted) setState(() => _answer = r);
+            if (mounted) {
+              setState(() {
+                _answer = r;
+                _round++;
+              });
+            }
           },
         ),
         if (_answer != null) ...<Widget>[
           const SizedBox(height: 16),
-          PCard(child: MapDetail(_answer!)),
+          if (widget.resultBuilder != null)
+            KeyedSubtree(key: ValueKey<int>(_round), child: widget.resultBuilder!(context, _answer!))
+          else
+            PCard(child: MapDetail(_answer!)),
         ],
       ],
     );

@@ -35,9 +35,9 @@ const NavDest _users =
 const NavDest _security = NavDest(
     '/admin/security', 'Security', Icons.shield_outlined, Icons.shield_rounded, <String>['/admin/audit']);
 
-/// Administrators: the switches for calls and the places where files are kept.
+/// Administrators: the switches for calls, the places where files are kept, and the settings of every microservice.
 const NavDest _settings = NavDest(
-    '/admin/settings', 'Settings', Icons.tune_outlined, Icons.tune_rounded, <String>['/admin/calls', '/admin/storage']);
+    '/admin/settings', 'Settings', Icons.tune_outlined, Icons.tune_rounded, <String>['/admin/calls', '/admin/storage', '/admin/services']);
 const NavDest _bookings = NavDest(
     '/bookings', 'Bookings', Icons.event_available_outlined, Icons.event_available_rounded, <String>['/home/bookings', '/home/wishlists']);
 const NavDest _wallet = NavDest('/wallet', 'Wallet', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded,

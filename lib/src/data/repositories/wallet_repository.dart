@@ -322,6 +322,9 @@ class WalletRepository {
   Future<Map<String, dynamic>> mpesaOperation(String conversationId) async =>
       unwrapMap(await _api.get('/admin/wallet/mpesa/operations/${Uri.encodeComponent(conversationId)}'));
 
+  /// Which deployment this is and whether the testing tools are allowed there.
+  Future<Map<String, dynamic>> walletEnvironment() async => unwrapMap(await _api.get('/admin/wallet/environment'));
+
   Future<Map<String, dynamic>> mpesaBalanceQuery() async => unwrapMap(await _api.post('/admin/wallet/mpesa/balance/query'));
 
   Future<Map<String, dynamic>> mpesaTransactionStatus(Map<String, dynamic> body) async =>

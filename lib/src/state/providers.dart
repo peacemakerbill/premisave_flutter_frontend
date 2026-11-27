@@ -11,7 +11,9 @@ import '../data/repositories/c2b_repository.dart';
 import '../data/repositories/call_repository.dart';
 import '../data/repositories/developer_repository.dart';
 import '../data/repositories/listing_repository.dart';
+import '../data/models/runtime_settings.dart';
 import '../data/repositories/property_repository.dart';
+import '../data/repositories/runtime_settings_repository.dart';
 import '../data/repositories/wallet_repository.dart';
 import 'c2b_session.dart';
 import 'developer_session.dart';
@@ -117,3 +119,26 @@ final c2bClientProvider = Provider<ServiceClient>((ref) {
 });
 
 final c2bRepositoryProvider = Provider<C2bRepository>((ref) => C2bRepository(ref.watch(c2bClientProvider)));
+
+/// The settings of one microservice, for the admin dashboard. Each service has its own address and its own settings path,
+/// so the repository is picked by the service id: auth, wallet, listing, property or messenger.
+final runtimeSettingsRepositoryProvider = Provider.family<RuntimeSettingsRepository, String>((ref, id) {
+  switch (id) {
+    case 'wallet':
+      return RuntimeSettingsRepository(ref.watch(walletApiClientProvider), '/admin/settings');
+    case 'listing':
+      return RuntimeSettingsRepository(ref.watch(listingApiClientProvider), '/admin/settings');
+    case 'property':
+      return RuntimeSettingsRepository(ref.watch(propertyApiClientProvider), '/api/v1/admin/settings');
+    case 'messenger':
+      return RuntimeSettingsRepository(ref.watch(messengerApiClientProvider), '/api/admin/settings');
+    case 'auth':
+    default:
+      return RuntimeSettingsRepository(ref.watch(apiClientProvider), '/admin/settings');
+  }
+});
+
+/// What one service says about itself and its settings. Reload by invalidating it.
+final serviceSettingsProvider = FutureProvider.autoDispose.family<ServiceSettings, String>(
+  (ref, id) => ref.watch(runtimeSettingsRepositoryProvider(id)).load(),
+);

@@ -12,6 +12,8 @@ import '../shared/person_widgets.dart';
 import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
+import '../shared/sort_bar.dart';
+import 'operation_result.dart';
 
 double _amount(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
@@ -59,6 +61,7 @@ class _Filtered extends StatefulWidget {
     this.emptyTitle = 'Nothing here',
     this.icon = Icons.receipt_long_outlined,
     this.intro,
+    this.hidden = const <String>{},
   });
 
   final List<FieldSpec> filters;
@@ -124,6 +127,7 @@ class _FilteredState extends State<_Filtered> {
             emptyIcon: widget.icon,
             headerActions: widget.headerActions,
             itemActions: widget.itemActions,
+            hidden: widget.hidden,
           ),
         ),
       ],
@@ -460,7 +464,29 @@ class _ReconciliationTabState extends ConsumerState<ReconciliationTab> {
         ),
         Expanded(
           child: ResourceSection(
+            key: ValueKey<bool>(_failed),
             refreshKey: '$_failed$_bump',
+            defaultSort: _failed ? const SortChoice('createdAt', descending: true) : const SortChoice('minutesPending', descending: true),
+            extraSorts: <SortOption>[
+              SortOption('minutesPending', 'Time waiting', SortKind.number, (m) => m['minutesPending'] is num ? (m['minutesPending'] as num).toDouble() : null,
+                  descendingLabel: 'Waiting longest first', ascendingLabel: 'Waiting shortest first'),
+              SortOption('createdAt', 'Time created', SortKind.date, (m) => DateTime.tryParse(pick(m, <String>['createdAt']))?.millisecondsSinceEpoch,
+                  descendingLabel: 'Newest first', ascendingLabel: 'Oldest first'),
+              SortOption('amount', 'Amount', SortKind.number, (m) => m['amount'] is num ? (m['amount'] as num).toDouble() : null,
+                  descendingLabel: 'Largest first', ascendingLabel: 'Smallest first'),
+              SortOption('customer', 'Customer', SortKind.text, (m) {
+                final t = pick(m, <String>['customer']).toLowerCase();
+                return t.isEmpty ? null : t;
+              }),
+              SortOption('provider', 'Provider', SortKind.text, (m) {
+                final t = pick(m, <String>['provider']).toLowerCase();
+                return t.isEmpty ? null : t;
+              }),
+              SortOption('entityType', 'Kind of payment', SortKind.text, (m) {
+                final t = kind(m).toLowerCase();
+                return t.isEmpty ? null : t;
+              }),
+            ],
             load: _failed ? () => repo.failedItems() : repo.pendingItems,
             intro: _failed
                 ? 'These did not go through, so no money moved. If a customer says they paid, check with the provider first. If the money did arrive, credit their wallet.'
@@ -572,6 +598,26 @@ class MpesaOperationsTab extends ConsumerStatefulWidget {
 class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
   int _bump = 0;
 
+  /// Which deployment this is. The C2B simulator is offered only where the service allows it, which is never production.
+  Json? _env;
+
+  bool get _simulatorOn => _env?['c2bSimulatorAllowed'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEnvironment();
+  }
+
+  Future<void> _loadEnvironment() async {
+    try {
+      final e = await ref.read(walletRepositoryProvider).walletEnvironment();
+      if (mounted) setState(() => _env = e);
+    } catch (_) {
+      // Without an answer the simulator stays hidden, which is the safe side.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = ref.read(walletRepositoryProvider);
@@ -580,30 +626,38 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
       if (mounted) setState(() => _bump++);
     }
 
+    // Balance, status and reversal answer in two steps, so the result keeps asking until Safaricom's answer is saved.
+    Widget asyncResult(BuildContext context, Json ack) => OperationResult(ack: ack, poll: repo.mpesaOperation);
+
     return _Filtered(
       key: ValueKey<int>(_bump),
-      intro: 'Operations run from the company M-Pesa account: balance checks, status queries, reversals and payouts.',
+      hidden: const <String>{'resultData'},
+      intro: 'Operations run from the company M-Pesa account: balance checks, status queries, reversals, payouts and pulled transactions. '
+          'Safaricom answers some of them a moment later, and the answer is saved here.',
       filters: const <FieldSpec>[
         FieldSpec('type', 'Kind', kind: FieldKind.select, clearable: true, options: <String, String>{
           'ACCOUNT_BALANCE': 'Account balance',
           'TRANSACTION_STATUS': 'Transaction status',
           'REVERSAL': 'Reversal',
-          'B2POCHI': 'Pochi payout',
+          'B2C_POCHI': 'Pochi payout',
+          'PULL_TRANSACTIONS': 'Pulled transactions',
         }),
         FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: _statuses),
       ],
       load: (f) => repo.mpesaOperations(type: f['type'] as String?, status: f['status'] as String?),
-      detail: (m) => repo.mpesaOperation(id(m)),
+      // A record with no conversation id (a pulled transactions callback) is already complete in the list.
+      detail: (m) => pick(m, <String>['conversationId']).isEmpty ? Future<Json>.value(m) : repo.mpesaOperation(id(m)),
       icon: Icons.phone_iphone_rounded,
       row: RowView(
         icon: Icons.phone_iphone_rounded,
+        header: operationHeader,
         title: (m) => sentence(pick(m, <String>['type', 'operationType'], 'Operation')),
         subtitle: (m) => displayValue(m['createdAt']),
         status: (m) => pick(m, <String>['status']),
         trailing: _money,
       ),
       headerActions: <ItemAction>[
-        ItemAction('Account balance', Icons.account_balance_outlined, title: 'Account balance', page: (_) => _Query(load: repo.mpesaBalanceQuery, button: 'Ask M-Pesa for the balance')),
+        ItemAction('Account balance', Icons.account_balance_outlined, title: 'Account balance', page: (_) => _Query(load: repo.mpesaBalanceQuery, button: 'Ask M-Pesa for the balance', resultBuilder: asyncResult)),
         ItemAction(
           'Transaction status',
           Icons.manage_search_rounded,
@@ -616,6 +670,7 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
             ],
             submitLabel: 'Query',
             fetch: repo.mpesaTransactionStatus,
+            resultBuilder: asyncResult,
           ),
         ),
         ItemAction(
@@ -640,11 +695,13 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           title: 'Register C2B links',
           page: (_) => _Query(load: repo.mpesaC2bRegisterUrls, button: 'Register the links with Safaricom'),
         ),
+        // Only where the service allows it: sandbox, staging and development, never production.
+        if (_simulatorOn)
         ItemAction(
           'Simulate a C2B payment',
           Icons.science_outlined,
           title: 'Simulate a C2B payment',
-          subtitle: 'Sandbox only.',
+          subtitle: 'For testing. This is the ${_env?['environment'] ?? 'test'} environment.',
           page: (_) => AskThenShow(
             intro: 'Pretends a customer paid the Pay Bill. The bill reference must be the M-Pesa number saved on a wallet.',
             fields: const <FieldSpec>[
@@ -764,14 +821,15 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
 
 /// A page with one button that asks the server a question and shows the answer.
 class _Query extends StatelessWidget {
-  const _Query({required this.load, required this.button});
+  const _Query({required this.load, required this.button, this.resultBuilder});
 
   final Future<Json> Function() load;
   final String button;
+  final Widget Function(BuildContext context, Json answer)? resultBuilder;
 
   @override
   Widget build(BuildContext context) {
-    return AskThenShow(fields: const <FieldSpec>[], submitLabel: button, fetch: (_) => load());
+    return AskThenShow(fields: const <FieldSpec>[], submitLabel: button, fetch: (_) => load(), resultBuilder: resultBuilder);
   }
 }
 
@@ -800,10 +858,23 @@ class _GatewaysTabState extends ConsumerState<GatewaysTab> {
               children: <Widget>[
                 ResourceView(
                   load: repo.gatewayBalances,
-                  intro: 'Asks every provider now. M-Pesa answers a little later, so check Saved.',
+                  intro: 'Asks every provider now. M-Pesa answers a little later: open M-Pesa below to ask and watch the answer arrive. It is saved under Saved too.',
                   actions: <ItemAction>[
                     for (final e in providers.entries)
-                      ItemAction(e.value, Icons.account_balance_outlined, title: '${e.value} balance', page: (_) => ResourceView(load: () => repo.gatewayBalance(e.key))),
+                      ItemAction(
+                        e.value,
+                        Icons.account_balance_outlined,
+                        title: '${e.value} balance',
+                        page: (_) => e.key == 'mpesa'
+                            ? AskThenShow(
+                                intro: 'Safaricom sends the balance back on a callback. It usually takes under a minute.',
+                                fields: const <FieldSpec>[],
+                                submitLabel: 'Ask M-Pesa for the balance',
+                                fetch: (_) => repo.gatewayBalance('mpesa'),
+                                resultBuilder: (context, ack) => OperationResult(ack: ack, poll: repo.mpesaOperation),
+                              )
+                            : ResourceView(load: () => repo.gatewayBalance(e.key)),
+                      ),
                   ],
                 ),
                 ResourceSection(

@@ -10,6 +10,7 @@ import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
 import 'resource_form.dart';
 import 'service_widgets.dart';
+import 'sort_bar.dart';
 
 // A small toolkit for screens that list, show, create, change and delete records. A screen describes what to load, how a
 // row reads, which forms exist and which calls they make. The list, the detail sheet, the forms, the confirmations and
@@ -346,10 +347,24 @@ class ResourceSection extends StatefulWidget {
     this.intro,
     this.maxWidth = 820,
     this.onOpen,
+    this.sortable = true,
+    this.defaultSort,
+    this.extraSorts = const <SortOption>[],
   });
 
   final Future<List<Json>> Function() load;
   final RowView row;
+
+  /// Shows a search box and a sort menu above the list. The sorts come from the records: every date and number field, the
+  /// title and the status, each in both directions.
+  final bool sortable;
+
+  /// The order the list opens in, for example `SortChoice('minutesPending', descending: true)`. Without it the list keeps
+  /// the order the server gave.
+  final SortChoice? defaultSort;
+
+  /// Sorts to offer first, for a field the records name in a way the list cannot guess.
+  final List<SortOption> extraSorts;
   final List<ItemAction> headerActions;
   final List<ItemAction> itemActions;
 
@@ -374,11 +389,21 @@ class ResourceSection extends StatefulWidget {
 
 class _ResourceSectionState extends State<ResourceSection> {
   late Future<List<Json>> _future;
+  SortChoice? _choice;
+  String _query = '';
+  final TextEditingController _search = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _choice = widget.defaultSort;
     _future = widget.load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -447,17 +472,43 @@ class _ResourceSectionState extends State<ResourceSection> {
               return const SkeletonList(count: 3, height: 76, shrink: true, padding: EdgeInsets.symmetric(horizontal: 16));
             }
             if (snap.hasError) return ErrorState(error: snap.error!, onRetry: _reload);
-            final items = snap.data ?? <Json>[];
-            if (items.isEmpty) {
+            final all = snap.data ?? <Json>[];
+            if (all.isEmpty) {
               return SizedBox(
                 height: 300,
                 child: EmptyState(icon: widget.emptyIcon, title: widget.emptyTitle, message: widget.emptyMessage ?? ''),
               );
             }
+            final showBar = widget.sortable && all.length >= 2;
+            final options = showBar ? detectSortOptions(all, widget.row, first: widget.extraSorts) : <SortOption>[];
+            SortOption? active;
+            for (final o in options) {
+              if (_choice != null && o.id == _choice!.id) active = o;
+            }
+            final matching = _query.trim().isEmpty ? all : all.where((m) => itemMatches(m, _query)).toList();
+            final items = sortItems(matching, active, _choice?.descending ?? false);
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: <Widget>[
+                  if (showBar)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SortBar(
+                        options: options,
+                        choice: active == null ? null : _choice,
+                        controller: _search,
+                        shown: items.length,
+                        total: all.length,
+                        onChoice: (c) => setState(() => _choice = c),
+                        onQuery: (q) => setState(() => _query = q),
+                      ),
+                    ),
+                  if (items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Text('Nothing matches "${_query.trim()}".', style: TextStyle(color: context.mutedColor)),
+                    ),
                   for (final item in items)
                     _RowCard(row: widget.row, item: item, onTap: () => _open(item)),
                 ],
