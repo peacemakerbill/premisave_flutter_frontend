@@ -13,6 +13,7 @@ import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/sort_bar.dart';
+import 'merchant_review.dart';
 import 'operation_result.dart';
 
 double _amount(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -42,6 +43,7 @@ class FinanceHub extends StatelessWidget {
         HubTab('M-Pesa', Icons.phone_iphone_rounded, (_) => const MpesaOperationsTab()),
         HubTab('Gateways', Icons.hub_outlined, (_) => const GatewaysTab()),
         HubTab('Rates', Icons.currency_exchange_rounded, (_) => const RatesTab()),
+        HubTab('Merchants', Icons.storefront_outlined, (_) => const MerchantReviewTab()),
         HubTab('Reports', Icons.bar_chart_rounded, (_) => const FinanceReportsTab()),
       ],
     );

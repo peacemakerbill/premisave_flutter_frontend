@@ -230,6 +230,28 @@ class WalletRepository {
 
   Future<List<Map<String, dynamic>>> merchantNumbers() async => rows(await _api.get('/wallet/merchant-numbers'));
 
+  // Merchant application review for Admin, Finance and Operations staff.
+
+  static String _app(String id) => '/admin/merchant-applications/${Uri.encodeComponent(id)}';
+
+  Future<List<Map<String, dynamic>>> adminMerchantApplications({String? status}) async =>
+      rows(await _api.get('/admin/merchant-applications', query: compact(<String, dynamic>{'status': status, 'size': 100})));
+
+  /// One application in full, with its timeline and what the signed in role may do with it now (`can`).
+  Future<Map<String, dynamic>> adminMerchantApplication(String id) async => unwrapMap(await _api.get(_app(id)));
+
+  Future<Uint8List> adminMerchantDocument(String applicationId, String documentId) =>
+      _api.download('${_app(applicationId)}/documents/${Uri.encodeComponent(documentId)}/content');
+
+  /// A review step: start-review, notes, return, approve, reject or reopen. The answer is the application as it is now.
+  Future<Map<String, dynamic>> adminMerchantStep(String id, String step, {Map<String, dynamic>? body}) async =>
+      unwrapMap(await _api.post('${_app(id)}/$step', body: body));
+
+  Future<Map<String, dynamic>> adminMerchantVerdict(String id, String documentId, String verdict, {String? note}) async => unwrapMap(
+        await _api.post('${_app(id)}/documents/${Uri.encodeComponent(documentId)}/verdict',
+            body: compact(<String, dynamic>{'verdict': verdict, 'note': note})),
+      );
+
   // ---------------------------------------------------------------- administration
   // Open to the Admin, Finance and Operations roles.
 

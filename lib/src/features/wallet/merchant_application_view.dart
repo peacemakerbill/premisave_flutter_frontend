@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,9 +18,18 @@ import '../shared/service_widgets.dart';
 /// team, how far it has got, the attached files that open in the viewer, and the timeline. The plain field list of the
 /// application follows underneath.
 class ApplicationHeader extends ConsumerWidget {
-  const ApplicationHeader(this.application, {super.key});
+  const ApplicationHeader(this.application, {super.key, this.loadDocument, this.onVerdict, this.staff = false});
 
   final Json application;
+
+  /// Where the bytes of a document come from. The wallet owner's own endpoint when this is null.
+  final Future<Uint8List> Function(String applicationId, String documentId)? loadDocument;
+
+  /// Given to staff who may mark documents. Called with the document and ACCEPTED, REJECTED or PENDING.
+  final void Function(Json document, String verdict)? onVerdict;
+
+  /// True on the staff review screen, where the wording speaks to a reviewer and not to the wallet owner.
+  final bool staff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +59,7 @@ class ApplicationHeader extends ConsumerWidget {
             details: <String>[if (role.isNotEmpty) sentence(role), if (phone.isNotEmpty) phone],
             badges: <Widget>[
               StatusPill(via, color: Brand.info, icon: Icons.code_rounded, dense: true),
-              if (onBehalf) const StatusPill('Applied on your behalf', color: Brand.warning, dense: true),
+              if (onBehalf) StatusPill(staff ? 'Applied for the wallet owner' : 'Applied on your behalf', color: Brand.warning, dense: true),
             ],
           ),
         if (summary.isNotEmpty) ...<Widget>[
@@ -83,7 +94,7 @@ class ApplicationHeader extends ConsumerWidget {
           ),
         if (docs.isNotEmpty) ...<Widget>[
           _Title('Documents', docs.length),
-          for (final d in docs) _DocumentTile(applicationId: applicationId, document: d),
+          for (final d in docs) _DocumentTile(applicationId: applicationId, document: d, loadDocument: loadDocument, onVerdict: onVerdict),
           const SizedBox(height: 4),
         ],
         if (events.isNotEmpty) ...<Widget>[
@@ -116,10 +127,12 @@ class _Title extends StatelessWidget {
 }
 
 class _DocumentTile extends ConsumerWidget {
-  const _DocumentTile({required this.applicationId, required this.document});
+  const _DocumentTile({required this.applicationId, required this.document, this.loadDocument, this.onVerdict});
 
   final String applicationId;
   final Json document;
+  final Future<Uint8List> Function(String applicationId, String documentId)? loadDocument;
+  final void Function(Json document, String verdict)? onVerdict;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,7 +161,9 @@ class _DocumentTile extends ConsumerWidget {
                     key: 'merchant-app:$applicationId:$id',
                     name: fileName,
                     mime: type.isEmpty ? null : type,
-                    load: () => ref.read(walletRepositoryProvider).merchantApplicationDocument(applicationId, id),
+                    load: () => loadDocument != null
+                        ? loadDocument!(applicationId, id)
+                        : ref.read(walletRepositoryProvider).merchantApplicationDocument(applicationId, id),
                   ),
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -172,12 +187,25 @@ class _DocumentTile extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: context.mutedColor),
                       ),
+                      if (pick(d, <String>['verdictNote']).isNotEmpty)
+                        Text(pick(d, <String>['verdictNote']), style: TextStyle(fontSize: 12, height: 1.3, color: context.mutedColor)),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (pick(d, <String>['verdict']).isNotEmpty) StatusChip(pick(d, <String>['verdict'])),
-                if (openable) ...<Widget>[const SizedBox(width: 4), Icon(Icons.chevron_right_rounded, color: context.mutedColor)],
+                if (onVerdict != null)
+                  PopupMenuButton<String>(
+                    tooltip: 'Mark this document',
+                    icon: Icon(Icons.more_vert_rounded, color: context.mutedColor),
+                    onSelected: (v) => onVerdict!(d, v),
+                    itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                      PopupMenuItem<String>(value: 'ACCEPTED', child: Text('Accept')),
+                      PopupMenuItem<String>(value: 'REJECTED', child: Text('Reject')),
+                      PopupMenuItem<String>(value: 'PENDING', child: Text('Mark as pending')),
+                    ],
+                  )
+                else if (openable) ...<Widget>[const SizedBox(width: 4), Icon(Icons.chevron_right_rounded, color: context.mutedColor)],
               ],
             ),
           ),
