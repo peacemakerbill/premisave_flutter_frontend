@@ -206,6 +206,15 @@ class WalletRepository {
 
   Future<void> stripeConnectUnlink() => _api.delete('/wallet/stripe/connect/link');
 
+  /// The crypto addresses kept on the wallet for withdrawals through NOWPayments, newest first.
+  Future<List<Map<String, dynamic>>> cryptoAddresses() async => rows(await _api.get('/wallet/nowpayments/addresses'));
+
+  /// Keeps an address. The body holds currency and address, and optionally label and memo.
+  Future<Map<String, dynamic>> addCryptoAddress(Map<String, dynamic> body) async =>
+      unwrapMap(await _api.post('/wallet/nowpayments/addresses', body: body));
+
+  Future<void> removeCryptoAddress(String id) => _api.delete('/wallet/nowpayments/addresses/${Uri.encodeComponent(id)}');
+
   // Consents: other people or businesses asking to use the wallet.
 
   Future<List<Map<String, dynamic>>> consents() async => rows(await _api.get('/wallet/consents'));
