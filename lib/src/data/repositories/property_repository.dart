@@ -20,7 +20,34 @@ class PropertyRepository {
   /// Creates the owner profile from the person's auth-service account.
   Future<void> createOwnerProfile() => _api.post('/api/v1/owners/quick');
 
-  Future<OwnerDashboard> dashboard() async => OwnerDashboard.fromJson(asMap(await _api.get('/api/v1/dashboard/owner')));
+  /// The owner dashboard. Each property in it gets its cover picture from the property list when the dashboard did not
+  /// carry one, so the covers show up whichever version of the property service answers.
+  Future<OwnerDashboard> dashboard() async {
+    final json = asMap(await _api.get('/api/v1/dashboard/owner'));
+    try {
+      final covers = <String, String>{};
+      for (final p in await propertiesRaw()) {
+        final id = strOr(p['id']);
+        final cover = strOr(p['coverThumbUrl']);
+        if (id.isNotEmpty && cover.isNotEmpty) covers[id] = cover;
+      }
+      if (covers.isNotEmpty) {
+        final merged = <Map<String, dynamic>>[];
+        for (final entry in mapList(json['properties'])) {
+          final property = asMap(entry['property']);
+          if (strOr(property['coverThumbUrl']).isEmpty && covers.containsKey(strOr(property['id']))) {
+            property['coverThumbUrl'] = covers[strOr(property['id'])];
+          }
+          entry['property'] = property;
+          merged.add(entry);
+        }
+        json['properties'] = merged;
+      }
+    } catch (_) {
+      // Pictures are a nicety; the dashboard still shows without them.
+    }
+    return OwnerDashboard.fromJson(json);
+  }
 
   Future<List<PropertyModel>> myProperties() async =>
       mapList(await _api.get('/api/v1/properties/me')).map(PropertyModel.fromJson).toList();
