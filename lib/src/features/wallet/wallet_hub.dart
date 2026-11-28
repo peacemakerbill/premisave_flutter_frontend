@@ -10,17 +10,14 @@ import '../../core/widgets/widgets.dart';
 import '../../data/repositories/wallet_repository.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
-import '../shared/ask_then_show.dart';
-import '../shared/export_sheet.dart';
 import '../shared/hub.dart';
 import '../shared/person_widgets.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
-import '../../data/models/wallet_models.dart';
 import 'activity_names.dart';
 import 'wallet_accounts.dart';
 import 'wallet_money.dart';
-import 'statement_export.dart';
+import 'statement_tab.dart';
 import 'wallet_screen.dart';
 
 /// The wallet with a menu for each part of it: balance, money in and out, history, statements, linked accounts, payment
@@ -216,45 +213,6 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------- statement
-
-/// Money in and out over a period, from the server.
-class StatementTab extends ConsumerWidget {
-  const StatementTab({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final repo = ref.read(walletRepositoryProvider);
-    return AskThenShow(
-      intro: 'Choose a period to see what moved in and out of your wallet.',
-      submitLabel: 'Show statement',
-      fields: const <FieldSpec>[
-        FieldSpec('fromDate', 'From', kind: FieldKind.date, required: true),
-        FieldSpec('toDate', 'To', kind: FieldKind.date),
-        FieldSpec('type', 'Kind', kind: FieldKind.select, clearable: true, options: <String, String>{
-          'DEPOSIT': 'Deposits',
-          'WITHDRAWAL': 'Withdrawals',
-          'TRANSFER': 'Transfers',
-          'PAYMENT': 'Payments',
-          'REFUND': 'Refunds',
-        }),
-      ],
-      fetch: repo.statementData,
-      resultBuilder: (context, answer) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Align(
-            alignment: Alignment.centerRight,
-            child: ExportButton(label: 'Export statement', tableBuilder: () => statementTable(WalletStatement.fromJson(answer))),
-          ),
-          const SizedBox(height: 10),
-          PCard(child: MapDetail(answer)),
-        ],
-      ),
     );
   }
 }
