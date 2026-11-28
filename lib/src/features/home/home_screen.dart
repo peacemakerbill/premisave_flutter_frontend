@@ -13,6 +13,7 @@ import '../../roles/role_registry.dart';
 import '../../state/data_providers.dart';
 import '../../state/developer_portal.dart';
 import '../../state/session_controller.dart';
+import '../../state/technician_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -23,6 +24,8 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(securityEventsProvider);
     ref.invalidate(myApplicationProvider);
     ref.invalidate(staffStatsProvider);
+    ref.invalidate(myTechnicianApplicationProvider);
+    ref.invalidate(technicianDashboardProvider);
     try {
       await ref.read(sessionProvider.notifier).refreshUser();
     } catch (_) {}
@@ -50,6 +53,8 @@ class HomeScreen extends ConsumerWidget {
           const _SecurityGlance(),
           if (role.can(Capability.applyAsHomeOwner)) const _BecomeHomeOwnerCard(),
           if (role.can(Capability.viewHomeOwnerApplication)) const _HomeOwnerStatusCard(),
+          if (role.can(Capability.applyAsTechnician)) const _BecomeTechnicianCard(),
+          if (role.can(Capability.workAsTechnician)) const _TechnicianWorkCard(),
           if (role.can(Capability.reviewApplications)) const _StaffGlance(),
           const SectionHeader('Your workspace'),
           _Workspace(role: role),
@@ -226,6 +231,98 @@ class _BecomeHomeOwnerCard extends ConsumerWidget {
   }
 }
 
+/// Invites a client to work as a technician, and follows the application once it is started.
+class _BecomeTechnicianCard extends ConsumerWidget {
+  const _BecomeTechnicianCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = ref.watch(myTechnicianApplicationProvider);
+    return mine.maybeWhen(
+      data: (m) {
+        final a = m.application;
+        // A withdrawn or rejected application starts fresh, so the invitation comes back.
+        final started = a != null && a.status != 'WITHDRAWN';
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: PCard(
+            onTap: () => context.push('/technician-application'),
+            borderColor: Brand.gold.op(0.5),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: Brand.gold.op(0.16), borderRadius: BorderRadius.circular(13)),
+                  child: const Icon(Icons.handyman_rounded, color: Brand.goldDeep),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(started ? 'Your technician application' : 'Work as a technician', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      const SizedBox(height: 3),
+                      if (started)
+                        StatusPill(a.statusLabel, color: colorFromHex(a.statusColor, fallback: Brand.gold), dense: true)
+                      else
+                        Text('Plumber, electrician, painter or cleaner? Get jobs from home owners and tenants near you.', style: TextStyle(fontSize: 12.5, height: 1.35, color: context.mutedColor)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+              ],
+            ),
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// For technicians: how many requests are waiting, right on the home screen.
+class _TechnicianWorkCard extends ConsumerWidget {
+  const _TechnicianWorkCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dash = ref.watch(technicianDashboardProvider);
+    return dash.maybeWhen(
+      data: (d) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: PCard(
+          onTap: () => context.go('/work?tab=jobs'),
+          borderColor: d.newRequests > 0 ? Brand.gold.op(0.6) : null,
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: Brand.gold.op(0.16), borderRadius: BorderRadius.circular(13)),
+                child: const Icon(Icons.handyman_rounded, color: Brand.goldDeep),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(d.newRequests > 0 ? '${plural(d.newRequests, 'new request')} waiting' : 'Your jobs', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(height: 3),
+                    Text('${plural(d.open, 'open job')} · ${d.availabilityLabel.isEmpty ? d.availability : d.availabilityLabel}', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+            ],
+          ),
+        ),
+      ),
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
 class _HomeOwnerStatusCard extends StatelessWidget {
   const _HomeOwnerStatusCard();
 
@@ -313,6 +410,12 @@ class _Workspace extends ConsumerWidget {
         MenuTile(icon: Icons.chat_bubble_outline_rounded, title: 'Messages', subtitle: 'Chats, groups and statuses', onTap: () => context.go('/messages')),
         MenuTile(icon: Icons.key_rounded, title: 'My tenancy', subtitle: 'Rent, leases, bills, maintenance and notices', onTap: () => context.go('/tenancy')),
       ],
+      if (role.can(Capability.hireTechnicians))
+        MenuTile(icon: Icons.build_circle_outlined, title: 'Repairs', subtitle: 'Find a technician, agree a price, pay and rate the work', onTap: () => context.go('/repairs')),
+      if (role.can(Capability.workAsTechnician))
+        MenuTile(icon: Icons.handyman_outlined, title: 'Work', subtitle: 'Your jobs, availability, ratings and profile', onTap: () => context.go('/work')),
+      if (role.can(Capability.reviewApplications))
+        MenuTile(icon: Icons.engineering_outlined, title: 'Technician applications', subtitle: 'Review documents and approve technicians', onTap: () => context.go('/technician-review')),
       if (role.can(Capability.manageProperties)) ...<Widget>[
         MenuTile(icon: Icons.apartment_rounded, title: 'Property management', subtitle: 'Properties, units, leases, tenants and rent', onTap: () => context.go('/property')),
         MenuTile(icon: Icons.home_work_outlined, title: 'My listings', subtitle: 'Create, edit, photos, calendar, bookings and promotions', onTap: () => context.go('/listings')),

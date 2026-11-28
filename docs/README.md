@@ -6,6 +6,7 @@
 | --- | --- |
 | **[SETUP.md](SETUP.md)** | You are setting the project up on a new machine, or something does not start |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | You want to understand the layers, or add a feature |
+| **[TECHNICIANS.md](TECHNICIANS.md)** | You are working on technicians: applying, finding, jobs, prices and payment |
 | **[ROLES_AND_ACCESS.md](ROLES_AND_ACCESS.md)** | You are adding a role, a capability or a guarded page |
 | **[SERVICES.md](SERVICES.md)** | You are connecting a backend service, or a screen cannot reach one |
 | **[SIGN_IN_PROVIDERS.md](SIGN_IN_PROVIDERS.md)** | You are setting up Google, Facebook or GitHub sign in |

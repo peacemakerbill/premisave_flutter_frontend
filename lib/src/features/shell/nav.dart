@@ -24,10 +24,21 @@ class NavDest {
   }
 }
 
-const NavDest _home = NavDest('/home', 'Home', Icons.home_outlined, Icons.home_rounded, <String>['/application']);
+const NavDest _home = NavDest('/home', 'Home', Icons.home_outlined, Icons.home_rounded, <String>['/application', '/technician-application']);
 const NavDest _explore = NavDest('/explore', 'Explore', Icons.explore_outlined, Icons.explore_rounded);
 const NavDest _queue =
     NavDest('/staff', 'Applications', Icons.fact_check_outlined, Icons.fact_check_rounded);
+
+/// Staff: technician applications.
+const NavDest _technicianReview = NavDest(
+    '/technician-review', 'Technicians', Icons.engineering_outlined, Icons.engineering_rounded);
+
+/// Technicians: jobs, dashboard and profile.
+const NavDest _work = NavDest('/work', 'Work', Icons.handyman_outlined, Icons.handyman_rounded, <String>['/jobs', '/technician']);
+
+/// Home owners and tenants: repairs and finding a technician.
+const NavDest _repairs =
+    NavDest('/repairs', 'Repairs', Icons.build_circle_outlined, Icons.build_circle_rounded, <String>['/jobs', '/technicians']);
 const NavDest _users =
     NavDest('/admin/users', 'Users', Icons.manage_accounts_outlined, Icons.manage_accounts_rounded);
 
@@ -77,6 +88,12 @@ NavDest _destinationFor(AppTab tab) {
       return _moderation;
     case AppTab.applications:
       return _queue;
+    case AppTab.technicianReview:
+      return _technicianReview;
+    case AppTab.work:
+      return _work;
+    case AppTab.repairs:
+      return _repairs;
     case AppTab.users:
       return _users;
     case AppTab.security:

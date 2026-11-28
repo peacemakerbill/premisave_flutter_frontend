@@ -1,6 +1,6 @@
 # Roles and access
 
-<img src="assets/roles.svg" alt="A grid of the six roles against the eleven capabilities, with the tabs each role gets." width="100%"/>
+<img src="assets/roles.svg" alt="A grid of the roles against the capabilities, with the tabs each role gets." width="100%"/>
 
 Everyone signs in to the same app. This page explains how the app decides what each person sees, and how to add a role, a capability or a guarded page without scattering `if (role == ...)` checks through the screens.
 
@@ -17,7 +17,7 @@ The grid above is generated from `lib/src/roles/role_registry.dart` by `tool/rea
 
 ## The idea
 
-A **role** is what an account is: client, home owner, operations, finance, support or administrator. A **capability** is something a person may do: explore properties, review applications, manage users.
+A **role** is what an account is: client, home owner, technician, operations, finance, support or administrator. A **capability** is something a person may do: explore properties, review applications, manage users.
 
 Screens never ask which role someone has. They ask whether the role has a capability:
 

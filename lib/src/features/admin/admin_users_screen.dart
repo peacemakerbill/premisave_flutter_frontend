@@ -329,7 +329,7 @@ class _CreateUserSheetState extends ConsumerState<_CreateUserSheet> {
               PSelectField<Role>(
                 label: 'Role',
                 value: _role,
-                options: <PChoice<Role>>[for (final r in Role.values) PChoice<Role>(r, r.label)],
+                options: <PChoice<Role>>[for (final r in Role.values.where((r) => r != Role.technician)) PChoice<Role>(r, r.label)],
                 onChanged: (r) => setState(() => _role = r ?? _role),
               ),
               const SizedBox(height: 8),

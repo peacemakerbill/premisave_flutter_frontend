@@ -9,6 +9,8 @@ import '../../state/providers.dart';
 import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
+import '../technician/request_job_sheet.dart' show JobDraft;
+import '../technician/technician_finder.dart';
 import 'property_pickers.dart';
 
 const Map<String, String> noticeTypes = <String, String>{
@@ -109,6 +111,19 @@ List<ItemAction> maintenanceActions(PropertyRepository repo, ProfileRepository p
         await repo.createWorkOrder(<String, dynamic>{...v, 'maintenanceRequestId': id(m)});
       },
       done: 'Work order assigned',
+    ),
+    ItemAction(
+      'Hire a technician',
+      Icons.handyman_outlined,
+      title: 'Find a technician',
+      visible: (m) => <String>{'PENDING', 'IN_PROGRESS'}.contains(pick(m, <String>['status'])),
+      page: (m) => TechnicianFinder(
+        draft: JobDraft(
+          maintenanceId: id(m),
+          title: pick(m, <String>['title']),
+          description: pick(m, <String>['description']),
+        ),
+      ),
     ),
     ItemAction(
       'Work orders',

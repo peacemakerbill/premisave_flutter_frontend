@@ -37,6 +37,18 @@ enum Capability {
   /// Every wallet, the ledger, reconciliation, M-Pesa operations, gateway balances and exchange rates.
   administerWallet,
 
+  /// Take maintenance jobs, set availability, and see the technician dashboard.
+  workAsTechnician,
+
+  /// Find a technician, ask for a repair, agree a price, pay and rate the work.
+  hireTechnicians,
+
+  /// Start a technician application.
+  applyAsTechnician,
+
+  /// Give the final approval to a technician application. Everyone with review access can read them.
+  approveTechnicians,
+
   /// Moderate every listing and booking: approve, reject, archive, restore, delete and settle payments.
   administerListings,
 }

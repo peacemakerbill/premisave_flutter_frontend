@@ -11,6 +11,7 @@ import 'finance/finance_overview.dart';
 import 'home_owner/home_owner_overview.dart';
 import 'operations/operations_overview.dart';
 import 'support/support_overview.dart';
+import 'technician/technician_overview.dart';
 
 /// The overview for the signed in role. This is the only place that decides which dashboard a role gets.
 /// To add a role, build its overview in its own folder here and add one case below.
@@ -35,6 +36,8 @@ class RoleOverviewPage extends ConsumerWidget {
         return const OperationsOverview();
       case Role.support:
         return const SupportOverview();
+      case Role.technician:
+        return const TechnicianOverview();
       case Role.admin:
         return const AdminOverview();
     }

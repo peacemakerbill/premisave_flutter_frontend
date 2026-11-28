@@ -15,6 +15,9 @@ enum AppTab {
   finance,
   moderation,
   applications,
+  technicianReview,
+  work,
+  repairs,
   users,
   security,
   settings,
@@ -39,32 +42,54 @@ class RoleSpec {
 }
 
 const RoleSpec _client = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.explore, AppTab.bookings, AppTab.wallet, AppTab.messages, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.explore, AppTab.bookings, AppTab.wallet, AppTab.repairs, AppTab.messages, AppTab.people, AppTab.account],
   capabilities: <Capability>{
     Capability.exploreProperties,
     Capability.useClientWorkspace,
     Capability.applyAsHomeOwner,
+    Capability.applyAsTechnician,
+    Capability.hireTechnicians,
     Capability.useWallet,
   },
   overviewTitle: 'My dashboard',
 );
 
 const RoleSpec _homeOwner = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.listings, AppTab.property, AppTab.wallet, AppTab.messages, AppTab.people, AppTab.account],
-  capabilities: <Capability>{Capability.viewHomeOwnerApplication, Capability.useWallet, Capability.manageProperties},
+  tabs: <AppTab>[AppTab.home, AppTab.listings, AppTab.property, AppTab.repairs, AppTab.wallet, AppTab.messages, AppTab.people, AppTab.account],
+  capabilities: <Capability>{
+    Capability.viewHomeOwnerApplication,
+    Capability.useWallet,
+    Capability.manageProperties,
+    Capability.hireTechnicians,
+  },
   overviewTitle: 'Home owner overview',
 );
 
 const RoleSpec _operations = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.finance, AppTab.messages, AppTab.people, AppTab.account],
-  capabilities: <Capability>{Capability.reviewApplications, Capability.lookupAccounts, Capability.administerWallet},
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.technicianReview, AppTab.finance, AppTab.messages, AppTab.people, AppTab.account],
+  capabilities: <Capability>{
+    Capability.reviewApplications,
+    Capability.approveTechnicians,
+    Capability.lookupAccounts,
+    Capability.administerWallet,
+  },
   overviewTitle: 'Operations overview',
 );
 
 const RoleSpec _finance = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.finance, AppTab.moderation, AppTab.messages, AppTab.people, AppTab.account],
+  tabs: <AppTab>[
+    AppTab.home,
+    AppTab.applications,
+    AppTab.technicianReview,
+    AppTab.finance,
+    AppTab.moderation,
+    AppTab.messages,
+    AppTab.people,
+    AppTab.account,
+  ],
   capabilities: <Capability>{
     Capability.reviewApplications,
+    Capability.approveTechnicians,
     Capability.lookupAccounts,
     Capability.administerWallet,
     Capability.administerListings,
@@ -73,15 +98,22 @@ const RoleSpec _finance = RoleSpec(
 );
 
 const RoleSpec _support = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.messages, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.technicianReview, AppTab.messages, AppTab.people, AppTab.account],
   capabilities: <Capability>{Capability.reviewApplications, Capability.lookupAccounts},
   overviewTitle: 'Support overview',
+);
+
+const RoleSpec _technician = RoleSpec(
+  tabs: <AppTab>[AppTab.home, AppTab.work, AppTab.wallet, AppTab.messages, AppTab.people, AppTab.account],
+  capabilities: <Capability>{Capability.workAsTechnician, Capability.useWallet},
+  overviewTitle: 'Technician dashboard',
 );
 
 const RoleSpec _admin = RoleSpec(
   tabs: <AppTab>[
     AppTab.home,
     AppTab.applications,
+    AppTab.technicianReview,
     AppTab.users,
     AppTab.finance,
     AppTab.moderation,
@@ -94,6 +126,7 @@ const RoleSpec _admin = RoleSpec(
   capabilities: <Capability>{
     Capability.reviewApplications,
     Capability.approveApplications,
+    Capability.approveTechnicians,
     Capability.manageUsers,
     Capability.viewAuditTrail,
     Capability.lookupAccounts,
@@ -117,6 +150,8 @@ RoleSpec specFor(Role role) {
       return _finance;
     case Role.support:
       return _support;
+    case Role.technician:
+      return _technician;
     case Role.admin:
       return _admin;
   }

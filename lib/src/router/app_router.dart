@@ -43,6 +43,12 @@ import '../features/listings/listing_manage.dart';
 import '../features/moderation/moderation_hub.dart';
 import '../features/property_mgmt/property_hub.dart';
 import '../features/property_mgmt/tenancy_hub.dart';
+import '../features/technician/job_detail_screen.dart';
+import '../features/technician/request_job_sheet.dart' show JobDraft;
+import '../features/technician/technician_application_screen.dart';
+import '../features/technician/technician_profile_screen.dart';
+import '../features/technician/technician_review_screens.dart';
+import '../features/technician/work_hub_screen.dart';
 import '../features/shell/more_page.dart';
 import '../features/wallet/finance_hub.dart';
 import '../features/wallet/wallet_hub.dart';
@@ -239,6 +245,30 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/listings', pageBuilder: (_, s) => tabPage(s, const OwnerListingsHub())),
           GoRoute(path: '/property', pageBuilder: (_, s) => tabPage(s, const OwnerPropertyHub())),
           GoRoute(path: '/tenancy', pageBuilder: (_, s) => tabPage(s, const TenancyHub())),
+          GoRoute(path: '/work', pageBuilder: (_, s) => tabPage(s, const WorkHubScreen())),
+          GoRoute(path: '/repairs', pageBuilder: (_, s) => tabPage(s, const RepairsHubScreen())),
+          GoRoute(path: '/jobs/:id', pageBuilder: (_, s) => detailPage(s, JobDetailScreen(jobId: s.pathParameters['id']!))),
+          GoRoute(
+            path: '/technicians',
+            pageBuilder: (_, s) => detailPage(s, TechnicianFinderPage(draft: JobDraft.fromQuery(s.uri.queryParameters))),
+            routes: <RouteBase>[
+              GoRoute(
+                path: ':id',
+                pageBuilder: (_, s) => detailPage(
+                  s,
+                  TechnicianProfileScreen(userId: s.pathParameters['id']!, draft: JobDraft.fromQuery(s.uri.queryParameters)),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(path: '/technician-application', pageBuilder: (_, s) => detailPage(s, const TechnicianApplicationScreen())),
+          GoRoute(
+            path: '/technician-review',
+            pageBuilder: (_, s) => tabPage(s, const TechnicianReviewQueue()),
+            routes: <RouteBase>[
+              GoRoute(path: ':id', pageBuilder: (_, s) => detailPage(s, TechnicianReviewDetail(applicationId: s.pathParameters['id']!))),
+            ],
+          ),
           GoRoute(path: '/finance', pageBuilder: (_, s) => tabPage(s, const FinanceHub())),
           GoRoute(path: '/moderation', pageBuilder: (_, s) => tabPage(s, const ModerationHub())),
           GoRoute(

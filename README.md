@@ -38,7 +38,7 @@ Everyone signs in to the **same app**. What they see after that depends on their
 
 | | |
 | --- | --- |
-| **One app, six roles** | Client, home owner, operations, finance, support and administrator, each with its own tabs and dashboard. |
+| **One app, seven roles** | Client, home owner, technician, operations, finance, support and administrator, each with its own tabs and dashboard. |
 | **Sign in your way** | Email and password, Google, Facebook and GitHub, with email verification, password reset and admin invitations. |
 | **Security you can see** | Sessions, devices, sign-in history and security events are all on screen, and a person can end any session. |
 | **Real maps** | Google Maps on Android, iOS and the web, OpenStreetMap everywhere else, one `PlaceMapView` in front of both. |
@@ -175,6 +175,7 @@ Everything in this table talks to a real service. [docs/SERVICES.md](docs/SERVIC
 | People | live | Directory, follow, like, reviews and public profiles |
 | Home owner application | live | Guided form, document upload, status, withdraw and reapply |
 | Staff review | live | Queue and decisions on submitted applications |
+| Technicians | live | A **Technician** role. Clients apply (kinds of work, a skills description, skills added by typing and pressing Enter or one by one with a level, base place and travel distance, rates, documents) and administrators, operations and finance approve. Technicians get **Work** (`/work`): a dashboard with earnings, open jobs and ratings, availability and live location, jobs, and their profile. Home owners and tenants get **Repairs** (`/repairs`) and **Hire a technician** on maintenance requests: find technicians who are near, available and ready, ask for a job, bargain by message or call, then pay the technician directly after the work and rate it. See [docs/TECHNICIANS.md](docs/TECHNICIANS.md) |
 | Administration | live | User list and details, role changes, an overview built from live data (people, applications, security, recent activity and where files are stored), platform wide security summary and audit trail (search by name, username, email, address or any other word, filters, who and what, device, address and place, full event details, and summary figures that open the events they count), final approval of applications |
 | Places | live | Address search and "what is here", through the auth-service when it has a Google key, free Photon search otherwise |
 | Messages | live | Chats, groups, replies, reactions, files, typing and online status, statuses, group invite links and QR codes, voice and video calls (one to one, group, call links, screen share) that a host can record, through the messenger service. See [docs/MESSENGER.md](docs/MESSENGER.md) |
@@ -247,7 +248,7 @@ flowchart TD
 
 ## Roles and access
 
-<img src="docs/assets/roles.svg" alt="A grid of the six roles against the eleven capabilities, with the tabs each role gets." width="100%"/>
+<img src="docs/assets/roles.svg" alt="A grid of the roles against the capabilities, with the tabs each role gets." width="100%"/>
 
 Screens and routes never ask "is this an administrator?". They ask for a **capability**, such as `manageUsers`, and `role_registry.dart` says which roles have it. That is why a new role is one entry in one file, and why forgetting to describe a new role is a compile error: the `switch` over `Role` has no default.
 
@@ -392,6 +393,7 @@ After changing a `--dart-define` value, **stop the app and start it again**. Flu
 | **[docs/ROLES_AND_ACCESS.md](docs/ROLES_AND_ACCESS.md)** | You are adding a role, a capability or a guarded page |
 | **[docs/SIGN_IN_PROVIDERS.md](docs/SIGN_IN_PROVIDERS.md)** | You are setting up Google, Facebook or GitHub sign in |
 | **[docs/SERVICES.md](docs/SERVICES.md)** | You are connecting a backend service, or a screen cannot reach one |
+| **[docs/TECHNICIANS.md](docs/TECHNICIANS.md)** | You are working on technicians: applying, finding, jobs, prices and payment |
 | **[docs/MESSENGER.md](docs/MESSENGER.md)** | You are working on chats, calls or recording, or running the messenger service and LiveKit |
 | **[docs/MAPS_AND_PLACES.md](docs/MAPS_AND_PLACES.md)** | You are creating Google Maps keys, or maps and search misbehave |
 | **[docs/THEMING.md](docs/THEMING.md)** | You are adding a theme, a texture or a font |

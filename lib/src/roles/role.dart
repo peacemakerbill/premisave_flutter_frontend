@@ -6,6 +6,7 @@ enum Role {
   operations,
   finance,
   support,
+  technician,
   admin;
 
   /// Value used by the backend.
@@ -21,6 +22,8 @@ enum Role {
         return 'FINANCE';
       case Role.support:
         return 'SUPPORT';
+      case Role.technician:
+        return 'TECHNICIAN';
       case Role.admin:
         return 'ADMIN';
     }
@@ -38,6 +41,8 @@ enum Role {
         return 'Finance';
       case Role.support:
         return 'Support';
+      case Role.technician:
+        return 'Technician';
       case Role.admin:
         return 'Administrator';
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
@@ -10,6 +11,7 @@ import '../../data/models/property_models.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import '../shared/service_widgets.dart';
+import '../technician/request_job_sheet.dart' show JobDraft;
 
 /// Rent owed across every home, with a button to pay each one from the wallet.
 class TenantRentTab extends ConsumerWidget {
@@ -173,6 +175,16 @@ class TenantMaintenanceTab extends ConsumerWidget {
                     if (m.description != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.description!, style: const TextStyle(height: 1.4))),
                     const SizedBox(height: 6),
                     Text(timeAgo(m.createdAt), style: TextStyle(fontSize: 12, color: context.mutedColor)),
+                    if (m.status == 'PENDING' || m.status == 'IN_PROGRESS') ...<Widget>[
+                      const SizedBox(height: 12),
+                      PButton(
+                        label: 'Hire a technician',
+                        icon: Icons.handyman_outlined,
+                        small: true,
+                        kind: PButtonKind.outline,
+                        onPressed: () => context.push(JobDraft(maintenanceId: m.id, title: m.title, description: m.description).link),
+                      ),
+                    ],
                   ],
                 ),
               ),
