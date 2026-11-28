@@ -124,8 +124,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   String? _passwordRule(String? v) {
     if (v == null || v.isEmpty) return null;
     if (v.length < 8) return 'Use at least 8 characters';
-    if (!RegExp(r'[A-Z]').hasMatch(v)) return 'Add a capital letter';
-    if (!RegExp(r'[a-z]').hasMatch(v)) return 'Add a small letter';
+    if (!RegExp(r'[A-Za-z]').hasMatch(v)) return 'Add a letter';
     if (!RegExp(r'\d').hasMatch(v)) return 'Add a digit';
     return null;
   }
@@ -339,7 +338,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                   ),
                   validator: _passwordRule,
                   errorText: _fieldErrors['password'],
-                  helper: 'Leave empty to keep it. At least 8 characters with a capital letter, a small letter and a digit. To let them choose, use Send password reset.',
+                  helper: 'Leave empty to keep it. At least 8 characters with a letter and a digit. To let them choose, use Send password reset.',
                 ),
               ],
               const SizedBox(height: 24),
