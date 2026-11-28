@@ -67,7 +67,8 @@ class ProfileRepository {
       if (back != null) 'back': await back.toMultipart(),
       if (idNumber != null && idNumber.trim().isNotEmpty) 'idNumber': idNumber.trim(),
     });
-    return IdCheckResult(asMap(await _api.upload('/profile/id-verification', form)));
+    // The server reads the document with a text reader, which can take close to a minute, longer than the usual wait.
+    return IdCheckResult(asMap(await _api.upload('/profile/id-verification', form, receiveTimeout: const Duration(minutes: 3))));
   }
 
   /// Whether the document is verified, which kind, the number with all but its last four characters hidden, and the tries left today.

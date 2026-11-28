@@ -203,11 +203,11 @@ class ApiClient {
       );
 
   /// multipart/form-data upload. [onProgress] gets the bytes sent so far and the total.
-  Future<dynamic> upload(String path, FormData form, {void Function(int sent, int total)? onProgress}) => _run(
+  Future<dynamic> upload(String path, FormData form, {void Function(int sent, int total)? onProgress, Duration? receiveTimeout}) => _run(
         () => dio.post<dynamic>(
           path,
           data: form,
-          options: Options(contentType: 'multipart/form-data'),
+          options: Options(contentType: 'multipart/form-data', receiveTimeout: receiveTimeout),
           onSendProgress: onProgress,
         ),
       );

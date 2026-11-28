@@ -257,6 +257,16 @@ class _IdVerificationScreenState extends ConsumerState<IdVerificationScreen> {
         loading: _busy,
         onPressed: _busy || nameMissing ? null : _send,
       ),
+      if (_busy) ...<Widget>[
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            'Reading your document. This can take up to a minute, please wait.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: context.mutedColor),
+          ),
+        ),
+      ],
       if (result?.attemptsLeftToday != null) ...<Widget>[
         const SizedBox(height: 8),
         Center(
