@@ -22,7 +22,16 @@ class WorkHubScreen extends StatelessWidget {
       title: 'Work',
       tabs: <HubTab>[
         HubTab('Dashboard', Icons.dashboard_outlined, (_) => const TechnicianOverview(compactLinks: true)),
-        HubTab('Jobs', Icons.handyman_outlined, (_) => const JobsList(as: 'technician', emptyTitle: 'No jobs yet', emptyMessage: 'Set your status to Available. Customers near you can then ask you for jobs, and they show up here.')),
+        HubTab(
+          'Jobs',
+          Icons.handyman_outlined,
+          (context) => JobsList(
+            as: 'technician',
+            initialFilter: GoRouterState.of(context).uri.queryParameters['status'],
+            emptyTitle: 'No jobs yet',
+            emptyMessage: 'Set your status to Available. Customers near you can then ask you for jobs, and they show up here.',
+          ),
+        ),
         HubTab('Profile', Icons.badge_outlined, (_) => const MyTechnicianProfileTab()),
       ],
     );

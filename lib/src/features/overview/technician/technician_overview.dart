@@ -9,6 +9,7 @@ import '../../../roles/role.dart';
 import '../../../state/session_controller.dart';
 import '../../../state/technician_providers.dart';
 import '../../technician/availability_card.dart';
+import '../../technician/job_stage_card.dart';
 import '../../technician/job_widgets.dart';
 import '../../technician/technician_widgets.dart';
 import '../shared/overview_widgets.dart';
@@ -66,14 +67,14 @@ class TechnicianOverview extends ConsumerWidget {
             value: dash,
             onRetry: () => ref.invalidate(technicianDashboardProvider),
             builder: (d) => ResponsiveWrap(
-              minItemWidth: 150,
+              minItemWidth: 156,
               children: <Widget>[
-                StatTile(label: 'New requests', value: '${d.newRequests}', icon: Icons.mark_email_unread_outlined, tint: const Color(0xFF2B6CB0), caption: 'Send a price', onTap: () => context.go('/work?tab=jobs')),
-                StatTile(label: 'Talking price', value: '${d.negotiating}', icon: Icons.forum_outlined, caption: 'Waiting for a reply', onTap: () => context.go('/work?tab=jobs')),
-                StatTile(label: 'To start', value: '${d.toStart}', icon: Icons.handshake_outlined, caption: 'Price agreed', onTap: () => context.go('/work?tab=jobs')),
-                StatTile(label: 'In progress', value: '${d.inProgress}', icon: Icons.build_rounded, onTap: () => context.go('/work?tab=jobs')),
-                StatTile(label: 'Waiting for payment', value: '${d.awaitingPayment}', icon: Icons.hourglass_top_rounded, caption: d.awaitingAmount > 0 ? money(d, d.awaitingAmount) : null, onTap: () => context.go('/work?tab=jobs')),
-                StatTile(label: 'Completed', value: '${d.completed}', icon: Icons.verified_rounded, onTap: () => context.go('/work?tab=jobs')),
+                JobStageCard(label: 'New requests', count: d.newRequests, icon: Icons.mark_email_unread_outlined, tint: const Color(0xFF2B6CB0), caption: 'Send a price', onTap: () => context.go('/work?tab=jobs&status=requested')),
+                JobStageCard(label: 'Talking price', count: d.negotiating, icon: Icons.forum_outlined, tint: const Color(0xFF6B5BD2), caption: 'Waiting for a reply', onTap: () => context.go('/work?tab=jobs&status=negotiating')),
+                JobStageCard(label: 'To start', count: d.toStart, icon: Icons.handshake_outlined, tint: const Color(0xFF0F8B8D), caption: 'Price agreed', onTap: () => context.go('/work?tab=jobs&status=agreed')),
+                JobStageCard(label: 'In progress', count: d.inProgress, icon: Icons.build_rounded, tint: const Color(0xFFD9822B), caption: 'Being worked on', onTap: () => context.go('/work?tab=jobs&status=progress')),
+                JobStageCard(label: 'Waiting for payment', count: d.awaitingPayment, icon: Icons.hourglass_top_rounded, tint: const Color(0xFFC2410C), caption: d.awaitingAmount > 0 ? money(d, d.awaitingAmount) : 'Work done', onTap: () => context.go('/work?tab=jobs&status=payment')),
+                JobStageCard(label: 'Completed', count: d.completed, icon: Icons.verified_rounded, tint: const Color(0xFF2F855A), caption: 'All time', onTap: () => context.go('/work?tab=jobs&status=done')),
               ],
             ),
           ),

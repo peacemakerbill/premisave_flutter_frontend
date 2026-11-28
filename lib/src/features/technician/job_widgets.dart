@@ -123,10 +123,13 @@ class JobTile extends StatelessWidget {
 
 /// The jobs as one side of them, with filters for what needs doing, what is open, done and closed. Newest first.
 class JobsList extends ConsumerStatefulWidget {
-  const JobsList({super.key, required this.as, this.emptyTitle, this.emptyMessage, this.emptyAction, this.onEmptyAction});
+  const JobsList({super.key, required this.as, this.emptyTitle, this.emptyMessage, this.emptyAction, this.onEmptyAction, this.initialFilter});
 
   /// `technician` for jobs given to me, `customer` for jobs I asked for.
   final String as;
+
+  /// The stage to show first, for example `requested` or `progress`, when a card on the dashboard opened the list.
+  final String? initialFilter;
   final String? emptyTitle;
   final String? emptyMessage;
   final String? emptyAction;
@@ -143,9 +146,21 @@ class _JobsListState extends ConsumerState<JobsList> {
     ('all', 'All'),
     ('needs', 'Needs me'),
     ('open', 'Open'),
+    ('requested', 'New requests'),
+    ('negotiating', 'Talking price'),
+    ('agreed', 'To start'),
+    ('progress', 'In progress'),
+    ('payment', 'Waiting for payment'),
     ('done', 'Completed'),
     ('closed', 'Closed'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final first = widget.initialFilter;
+    if (first != null && _filters.any((f) => f.$1 == first)) _filter = first;
+  }
 
   bool _keep(JobModel j) {
     switch (_filter) {
@@ -153,6 +168,16 @@ class _JobsListState extends ConsumerState<JobsList> {
         return jobNeedsMe(j);
       case 'open':
         return j.isOpen;
+      case 'requested':
+        return j.status == 'REQUESTED';
+      case 'negotiating':
+        return j.status == 'NEGOTIATING';
+      case 'agreed':
+        return j.status == 'AGREED';
+      case 'progress':
+        return j.status == 'IN_PROGRESS';
+      case 'payment':
+        return j.status == 'WORK_DONE';
       case 'done':
         return j.status == 'COMPLETED';
       case 'closed':
