@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../../state/session_controller.dart';
 import '../shared/hub.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
@@ -49,6 +51,19 @@ class _TenancyHubState extends ConsumerState<TenancyHub> {
       error: (e, _) => PScaffold(body: ErrorState(error: e, onRetry: () => ref.invalidate(tenantProfileProvider))),
       data: (tenant) {
         if (tenant == null) {
+          final user = ref.watch(sessionProvider).user;
+          // Registering copies the verified ID from the profile, so the profile has to have one first.
+          if (user != null && !user.idVerified) {
+            return PScaffold(
+              body: EmptyState(
+                icon: Icons.badge_outlined,
+                title: 'Verify your ID first',
+                message: 'To register as a tenant your profile must be complete. Add a photo of your national ID or driving licence. The check takes about a minute and the answer comes straight away.',
+                actionLabel: 'Verify my ID',
+                onAction: () => context.push('/account/profile/identity'),
+              ),
+            );
+          }
           return PScaffold(
             body: EmptyState(
               icon: Icons.key_rounded,

@@ -131,7 +131,7 @@ Open `/property` as a home owner. A person with no owner profile is offered a on
 | Properties | Create, edit, delete, open the units, see who lives there. The Details tab holds the pictures: add several at once, tap one to see it large and swipe through, choose the cover, remove one. The cover shows in the list | `GET /api/v1/properties/me`, `POST /api/v1/properties`, `GET`, `PATCH` and `DELETE /api/v1/properties/{id}`, `GET /api/v1/occupancy/property/{id}`, `POST /api/v1/properties/{id}/images`, `DELETE` and `PUT .../images/{imageId}[/cover]` |
 | Units (inside a property) | Create, edit, delete. A unit opens Details (with its pictures, handled like a property's), Occupancy (move in and out), Rent, Meters, Bills, Maintenance and Inspections | `GET /api/v1/units/property/{id}`, `POST`, `PATCH` and `DELETE /api/v1/units/{id}`, `POST /api/v1/units/{id}/images`, `DELETE` and `PUT .../images/{imageId}[/cover]`, `/occupancy/*`, `/rent/units/*`, `/security-deposits/*`, `/meter-readings/*`, `/utility-bills/*` |
 | Leases | Create, edit, terminate, rent schedule, rent history, rent due, balance, security deposit (hold, check, refund), notices, move in, move out | `GET /api/v1/leases/owner`, `POST /api/v1/leases`, `PATCH .../{id}`, `POST .../{id}/terminate`, `/rent-schedules/lease/{id}`, `/rent/*`, `/security-deposits/lease/{id}`, `/notices/lease`, `/occupancy/move-in/lease`, `/move-out/lease` |
-| Tenants | The people on your leases, find by id, register, their leases, balance, bills, notices, history, blacklist | `GET /api/v1/tenants/{id}`, `POST /api/v1/tenants/register`, `/leases/tenant/{id}`, `/rent/balance/tenant/{id}`, `/utility-bills/tenant/{id}`, `/notices/tenant/{id}`, `/occupancy/tenant/{id}` |
+| Tenants | The people on your leases, find one, add a tenant by searching profiles (no form), their leases, balance, bills, notices, history, blacklist | `GET /api/v1/tenants/{id}`, `GET /api/v1/tenants/candidates?q=`, `POST /api/v1/tenants/from-profile`, `/leases/tenant/{id}`, `/rent/balance/tenant/{id}`, `/utility-bills/tenant/{id}`, `/notices/tenant/{id}`, `/occupancy/tenant/{id}` |
 | Maintenance | By status. Log, start, complete, cancel, assign a work order | `GET /api/v1/maintenance`, `/maintenance/{id}`, `POST /api/v1/maintenance`, `PATCH .../{id}/status`, `/work-orders` |
 | Work orders | By status. Start, complete, cancel | `GET /api/v1/work-orders`, `PATCH .../{id}/status` |
 | Inspections | By status. Schedule, complete with findings, cancel | `GET /api/v1/inspections/me`, `/inspections/unit/{id}`, `POST /api/v1/inspections`, `.../{id}/complete`, `.../{id}/cancel` |
@@ -140,9 +140,17 @@ Open `/property` as a home owner. A person with no owner profile is offered a on
 | Blacklist | See, add, remove | `GET`, `POST` and `DELETE /api/v1/blacklisted-tenants` |
 | Profile | Edit the owner profile and bank details, sync, sync status, service health | `GET /api/v1/owners/me`, `PATCH /api/v1/owners/{id}`, `POST /api/v1/owners/me/sync`, `GET /system/dependencies` |
 
+### Adding a tenant
+
+On the **Tenants** tab an owner taps **Add a tenant**, types at least three letters of a name, email or phone number, and picks a person from the answer (`GET /api/v1/tenants/candidates?q=`). Each result carries a status: **Add** (ready), **Tenant** (already registered) or **ID not verified** (their profile has no verified document yet, so they cannot be added). Confirming calls `POST /api/v1/tenants/from-profile` with the person's id, and the property service builds the tenant from that person's profile: name, phone, email, address and the verified identity document. Nothing is typed. The old form for registering a tenant by hand is gone.
+
+### Identity verification
+
+`/account/profile/identity` (Account, **Verify your ID**, or the card on the profile). The person chooses the kind of document, then takes a photo of the front, and of the back when it has one, with the camera or picks pictures from the gallery. **Check my document** sends them to `POST /profile/id-verification` and the answer comes back at once: verified, or the list of checks with a plain reason for each one that failed (blurry, too dark, edited, name does not match, expired, unreadable, number already used by another account). When the reader is not sure of the number it asks for it to be typed, and the person checks again. The picture is not stored. A profile is complete only after this passes: `GET /profile/me` carries `profileComplete` and `missingProfileItems`, and a yellow banner on Account and Profile says what is missing until it is done. Changing the first or last name removes the verification, because the name has to match the document.
+
 ### My tenancy
 
-Open `/tenancy` as a client. A person with no tenant profile is offered a one tap profile first.
+Open `/tenancy` as a client. A person with no tenant profile is offered a one tap profile first, once their identity document is verified. Without it the screen sends them to **Verify your ID**.
 
 | Tab | What it does | Calls |
 | --- | --- | --- |

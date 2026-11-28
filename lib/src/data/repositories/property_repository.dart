@@ -202,8 +202,15 @@ class PropertyRepository {
 
   Future<Map<String, dynamic>> tenant(String id) => _one(_api.get('/api/v1/tenants/${_id(id)}'));
 
-  /// Registers a tenant with details typed in. [request] has fullName, phoneNumber, email, idNumber and currentAddress.
-  Future<Map<String, dynamic>> registerTenant(Map<String, dynamic> request) => _one(_api.post('/api/v1/tenants/register', body: compact(request)));
+  /// People found among all profiles by part of a name, email or phone number, each with a `status`: READY (can be
+  /// registered now), ALREADY_TENANT (with `tenantId`) or ID_NOT_VERIFIED (their profile has no verified document yet).
+  Future<List<Map<String, dynamic>>> tenantCandidates(String query) =>
+      _list('/api/v1/tenants/candidates', query: <String, dynamic>{'q': query});
+
+  /// Registers a person as a tenant from their own profile. Nothing is typed: name, phone, email, address and the
+  /// verified identity document come from the profile, and a profile without a verified document is refused.
+  Future<Map<String, dynamic>> registerTenantFromProfile(String userId) =>
+      _one(_api.post('/api/v1/tenants/from-profile', body: <String, dynamic>{'userId': userId}));
 
   Future<Map<String, dynamic>> updateMyTenantProfile(Map<String, dynamic> changes) => _one(_api.patch('/api/v1/tenants/me', body: changes));
 

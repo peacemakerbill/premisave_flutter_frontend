@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
+import '../models/id_check_models.dart';
 import '../models/json_utils.dart';
 import '../models/location_model.dart';
 import '../models/social_models.dart';
 import '../models/user_model.dart';
+import 'messenger_repository.dart' show LocalFile;
 
 /// /profile and /location endpoints.
 class ProfileRepository {
@@ -50,6 +52,26 @@ class ProfileRepository {
     final res = asMap(await _api.upload('/profile/upload-profile-picture', form));
     return str(res['profilePictureUrl'] ?? res['url'] ?? res['imageUrl']);
   }
+
+  /// Sends a photo of an identity document for the instant check. The answer says whether it passed and, if not, which
+  /// checks failed and why. Pass [idNumber] only when the last answer asked for it. The picture is not kept.
+  Future<IdCheckResult> verifyId({
+    required IdDocumentType type,
+    required LocalFile front,
+    LocalFile? back,
+    String? idNumber,
+  }) async {
+    final form = FormData.fromMap(<String, dynamic>{
+      'idType': type.api,
+      'front': await front.toMultipart(),
+      if (back != null) 'back': await back.toMultipart(),
+      if (idNumber != null && idNumber.trim().isNotEmpty) 'idNumber': idNumber.trim(),
+    });
+    return IdCheckResult(asMap(await _api.upload('/profile/id-verification', form)));
+  }
+
+  /// Whether the document is verified, which kind, the number with all but its last four characters hidden, and the tries left today.
+  Future<IdCheckResult> idStatus() async => IdCheckResult(asMap(await _api.get('/profile/id-verification')));
 
   Future<String> changePassword({
     required String currentPassword,

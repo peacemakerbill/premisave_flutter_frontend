@@ -6,6 +6,7 @@ import '../core/widgets/widgets.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/change_password_screen.dart';
 import '../features/account/edit_profile_screen.dart';
+import '../features/account/id_verification_screen.dart';
 import '../features/account/location_screen.dart';
 import '../features/account/profile_screen.dart';
 import '../features/account/profile_views_screen.dart';
@@ -264,6 +265,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(path: 'profile', pageBuilder: (_, s) => detailPage(s, const ProfileScreen())),
               GoRoute(path: 'profile/edit', pageBuilder: (_, s) => detailPage(s, const EditProfileScreen())),
+              GoRoute(path: 'profile/identity', pageBuilder: (_, s) => detailPage(s, const IdVerificationScreen())),
               GoRoute(path: 'password', pageBuilder: (_, s) => detailPage(s, const ChangePasswordScreen())),
               GoRoute(path: 'location', pageBuilder: (_, s) => detailPage(s, const LocationScreen())),
               GoRoute(path: 'settings', pageBuilder: (_, s) => detailPage(s, const SettingsScreen())),

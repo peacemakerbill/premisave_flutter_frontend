@@ -10,6 +10,7 @@ import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import 'property_ops.dart';
 import 'property_pickers.dart';
+import 'property_tenant_finder.dart';
 
 double _amount(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
@@ -346,21 +347,10 @@ class _TenantsTabState extends ConsumerState<TenantsTab> {
           ),
         ),
         ItemAction(
-          'Register a tenant',
+          'Add a tenant',
           Icons.person_add_alt_1_outlined,
-          title: 'Register a tenant',
-          fields: <FieldSpec>[
-            const FieldSpec('fullName', 'Full name', required: true),
-            const FieldSpec('phoneNumber', 'Phone', kind: FieldKind.phone, required: true),
-            const FieldSpec('email', 'Email', kind: FieldKind.email, required: true),
-            const FieldSpec('idNumber', 'Id number'),
-            ...addressFields(prefix: 'currentAddress', required: false, coordinates: false),
-          ],
-          run: (_, v) async {
-            await repo.registerTenant(v);
-            if (mounted) setState(() => _bump++);
-          },
-          done: 'Tenant registered',
+          title: 'Add a tenant',
+          page: (_) => TenantFinder(repo: repo),
         ),
       ],
       itemActions: <ItemAction>[

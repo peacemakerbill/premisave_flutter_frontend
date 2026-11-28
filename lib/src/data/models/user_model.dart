@@ -20,6 +20,11 @@ class UserModel {
     this.active = true,
     this.archived = false,
     this.usernameGenerated = false,
+    this.idType = '',
+    this.idNumber = '',
+    this.idVerified = false,
+    this.profileComplete = true,
+    this.missingProfileItems = const <String>[],
   });
 
   final String id;
@@ -40,6 +45,21 @@ class UserModel {
   final bool archived;
   final bool usernameGenerated;
 
+  /// NATIONAL_ID, DRIVING_LICENCE, PASSPORT or RESIDENCE_PERMIT once a document has been verified, otherwise empty.
+  final String idType;
+
+  /// The document number. The account's owner gets it in full, everyone else gets nothing or a masked value.
+  final String idNumber;
+
+  /// Whether a photo of an identity document passed the instant check.
+  final bool idVerified;
+
+  /// A profile is complete only with a name, a phone number and a verified document. Other people's profiles do not say.
+  final bool profileComplete;
+
+  /// What is still missing, in words, for the owner's own profile.
+  final List<String> missingProfileItems;
+
   factory UserModel.fromJson(Map<String, dynamic> j) {
     return UserModel(
       id: strOr(j['id'] ?? j['userId']),
@@ -59,6 +79,12 @@ class UserModel {
       active: boolOr(j['active'], true),
       archived: boolOr(j['archived']),
       usernameGenerated: boolOr(j['usernameGenerated']),
+      idType: strOr(j['idType']),
+      idNumber: strOr(j['idNumber']),
+      idVerified: boolOr(j['idVerified']),
+      // An older server does not send it. Then nothing is claimed to be missing.
+      profileComplete: boolOr(j['profileComplete'], true),
+      missingProfileItems: stringList(j['missingProfileItems']),
     );
   }
 
@@ -80,6 +106,11 @@ class UserModel {
         'active': active,
         'archived': archived,
         'usernameGenerated': usernameGenerated,
+        'idType': idType,
+        'idNumber': idNumber,
+        'idVerified': idVerified,
+        'profileComplete': profileComplete,
+        'missingProfileItems': missingProfileItems,
       };
 
   /// Best available name for display.
@@ -126,5 +157,28 @@ class UserModel {
         active: active,
         archived: archived,
         usernameGenerated: usernameGenerated,
+        idType: idType,
+        idNumber: idNumber,
+        idVerified: idVerified,
+        profileComplete: profileComplete,
+        missingProfileItems: missingProfileItems,
       );
+
+  /// "National ID", "Driving licence" and so on, for the verified document.
+  String get idTypeLabel => idTypeLabelOf(idType);
+}
+
+String idTypeLabelOf(String api) {
+  switch (api) {
+    case 'NATIONAL_ID':
+      return 'National ID';
+    case 'DRIVING_LICENCE':
+      return 'Driving licence';
+    case 'PASSPORT':
+      return 'Passport';
+    case 'RESIDENCE_PERMIT':
+      return 'Residence permit';
+    default:
+      return 'Identity document';
+  }
 }

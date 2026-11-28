@@ -8,6 +8,7 @@ import '../../roles/permissions.dart';
 import '../../roles/role_registry.dart';
 import '../../state/session_controller.dart';
 import '../../core/theme/palette.dart';
+import 'profile_completeness.dart';
 
 /// Account hub: profile, security, preferences and sign out.
 class AccountScreen extends ConsumerWidget {
@@ -24,6 +25,7 @@ class AccountScreen extends ConsumerWidget {
         onRefresh: () => ref.read(sessionProvider.notifier).refreshUser(),
         children: <Widget>[
           const PageTitle('Account'),
+          const ProfileIncompleteBanner(),
           PCard(
             onTap: () => context.push('/account/profile'),
             child: Row(
@@ -57,6 +59,12 @@ class AccountScreen extends ConsumerWidget {
             children: <Widget>[
               MenuTile(icon: Icons.person_outline_rounded, title: 'View profile', subtitle: 'How others see you', onTap: () => context.push('/account/profile')),
               MenuTile(icon: Icons.edit_outlined, title: 'Edit profile', subtitle: 'Name, phone, address and photo', onTap: () => context.push('/account/profile/edit')),
+              MenuTile(
+                icon: user.idVerified ? Icons.verified_user_outlined : Icons.badge_outlined,
+                title: user.idVerified ? 'Identity verified' : 'Verify your ID',
+                subtitle: user.idVerified ? '${user.idTypeLabel}, checked' : 'National ID or driving licence, needed to complete your profile',
+                onTap: () => context.push('/account/profile/identity'),
+              ),
               MenuTile(icon: Icons.place_outlined, title: 'My location', subtitle: 'Save where you are', onTap: () => context.push('/account/location')),
               MenuTile(icon: Icons.visibility_outlined, title: 'Profile views', subtitle: 'Who looked at your profile', onTap: () => context.push('/account/views')),
             ],

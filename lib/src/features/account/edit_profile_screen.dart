@@ -173,6 +173,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       if (_error != null) ...<Widget>[InlineMessage(_error!, kind: MessageKind.error), const SizedBox(height: 16)],
+                      if (user.idVerified) ...<Widget>[
+                        const InlineMessage('Your ID is verified against your name. If you change your first or last name you will need to verify your ID again.'),
+                        const SizedBox(height: 16),
+                      ],
                       PTextField(
                         label: 'Username',
                         controller: _username,
