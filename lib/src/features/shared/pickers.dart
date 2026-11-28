@@ -23,6 +23,7 @@ PickOption _personOption(UserModel u, PersonValue by) {
 /// A Premisave user, found by typing a name, username or email, with the profile picture beside each match. The list
 /// narrows as the person types. Used wherever a form wants a user, so nobody has to copy an id or an address from another
 /// screen. Only the name, username and a masked email are shown. [by] says whether the form sends the user id or the email.
+/// [exclude] lists ids or emails that must never show up in the matches.
 FieldSpec userPicker(
   ProfileRepository profiles, {
   String key = 'userId',
@@ -31,7 +32,11 @@ FieldSpec userPicker(
   String? helper,
   bool clearable = false,
   PersonValue by = PersonValue.id,
+  Iterable<String> exclude = const <String>[],
 }) {
+  // People left out of the matches, by id or email, for example the signed-in user when sending money.
+  final skip = <String>{for (final e in exclude) if (e.trim().isNotEmpty) e.trim().toLowerCase()};
+  bool skipped(UserModel u) => skip.contains(u.id.toLowerCase()) || (u.email.isNotEmpty && skip.contains(u.email.toLowerCase()));
   return FieldSpec(
     key,
     label,
@@ -43,7 +48,7 @@ FieldSpec userPicker(
       final found = await profiles.search(q);
       return <PickOption>[
         for (final u in found)
-          if ((by == PersonValue.email ? u.email : u.id).isNotEmpty) _personOption(u, by),
+          if (!skipped(u) && (by == PersonValue.email ? u.email : u.id).isNotEmpty) _personOption(u, by),
       ];
     },
     resolve: (value) async {

@@ -8,6 +8,7 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../../state/session_controller.dart';
 import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
@@ -177,6 +178,7 @@ class MoneyFlows {
   List<MoneyOption> sends() {
     final repo = ref.read(walletRepositoryProvider);
     final profiles = ref.read(profileRepositoryProvider);
+    final me = ref.read(sessionProvider).user;
     return <MoneyOption>[
 
             MoneyOption(Icons.north_east_rounded, 'Send to another wallet', 'Search for a person by name', () => flow(
@@ -188,7 +190,8 @@ class MoneyFlows {
                       label: 'Send to',
                       required: true,
                       by: PersonValue.email,
-                      helper: 'Type a name, username or email. Pick the person and their wallet is filled in.',
+                      exclude: <String>[me?.id ?? '', me?.email ?? ''],
+                      helper: 'Type a name, username or email. Pick the person and their wallet is filled in. Your own wallet is not listed.',
                     ),
                     _amountField,
                     const FieldSpec('description', 'Note'),

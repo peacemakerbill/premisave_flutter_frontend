@@ -284,7 +284,11 @@ class _WalletSettingsTabState extends ConsumerState<WalletSettingsTab> {
 
   void _reload() {
     ref.invalidate(walletProvider);
-    if (mounted) setState(() => _future = _repo.walletRaw());
+    if (mounted) {
+      setState(() {
+        _future = _repo.walletRaw();
+      });
+    }
   }
 
   Future<void> _edit({

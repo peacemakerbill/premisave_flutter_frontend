@@ -627,7 +627,10 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
   @override
   Widget build(BuildContext context) {
     final repo = ref.read(walletRepositoryProvider);
+    // The detail and the polling look an operation up by Safaricom's conversation id.
     String id(Json m) => pick(m, <String>['conversationId', 'id']);
+    // Approving, rejecting and closing use the operation's own id. The conversation id is not accepted there.
+    String opId(Json m) => pick(m, <String>['id', 'operationId']);
     void changed() {
       if (mounted) setState(() => _bump++);
     }
@@ -815,7 +818,7 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           visible: (m) => pick(m, <String>['status']).contains('PENDING') && pick(m, <String>['type', 'operationType']).contains('REVERSAL'),
           confirm: 'Send this reversal to M-Pesa.',
           run: (m, _) async {
-            await repo.approveReversal(id(m));
+            await repo.approveReversal(opId(m));
             changed();
           },
           done: 'Reversal approved',
@@ -828,7 +831,7 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           visible: (m) => pick(m, <String>['status']).contains('PENDING') && pick(m, <String>['type', 'operationType']).contains('REVERSAL'),
           fields: const <FieldSpec>[FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true)],
           run: (m, v) async {
-            await repo.rejectReversal(id(m), v['reason'] as String);
+            await repo.rejectReversal(opId(m), v['reason'] as String);
             changed();
           },
           done: 'Reversal rejected',
@@ -839,7 +842,7 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           title: 'Close this operation',
           fields: const <FieldSpec>[FieldSpec('note', 'Note')],
           run: (m, v) async {
-            await repo.closeOperation(id(m), note: v['note'] as String?);
+            await repo.closeOperation(opId(m), note: v['note'] as String?);
             changed();
           },
           done: 'Operation closed',

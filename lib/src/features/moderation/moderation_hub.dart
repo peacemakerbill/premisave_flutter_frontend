@@ -203,7 +203,9 @@ class _ReviewSettingsState extends ConsumerState<_ReviewSettings> {
     try {
       final res = await ref.read(listingRepositoryProvider).setListingReview(on);
       if (!mounted) return;
-      setState(() => _future = Future<Json>.value(res));
+      setState(() {
+        _future = Future<Json>.value(res);
+      });
       showToast(context, on ? 'Review is on' : 'Review is off');
     } catch (e) {
       if (mounted) showToast(context, ApiException.from(e).message);
@@ -224,7 +226,9 @@ class _ReviewSettingsState extends ConsumerState<_ReviewSettings> {
               return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
             }
             if (snap.hasError) {
-              return ErrorState(error: snap.error!, onRetry: () => setState(() => _future = ref.read(listingRepositoryProvider).listingSettings()));
+              return ErrorState(error: snap.error!, onRetry: () => setState(() {
+                _future = ref.read(listingRepositoryProvider).listingSettings();
+              }));
             }
             final on = snap.data?['reviewRequired'] == true;
             return Padding(

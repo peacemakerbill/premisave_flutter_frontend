@@ -178,7 +178,9 @@ class _CallbackDetailState extends State<_CallbackDetail> {
               if (snap.hasError) {
                 return Padding(
                   padding: const EdgeInsets.all(16),
-                  child: ErrorState(error: snap.error!, onRetry: () => setState(() => _future = widget.repo.callback(pick(row, <String>['id'])))),
+                  child: ErrorState(error: snap.error!, onRetry: () => setState(() {
+                    _future = widget.repo.callback(pick(row, <String>['id']));
+                  })),
                 );
               }
               final d = snap.data ?? row;
