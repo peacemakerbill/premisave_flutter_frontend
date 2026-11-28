@@ -162,6 +162,18 @@ class _JobsListState extends ConsumerState<JobsList> {
     if (first != null && _filters.any((f) => f.$1 == first)) _filter = first;
   }
 
+  @override
+  void didUpdateWidget(covariant JobsList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A card on the dashboard asked for a stage while this list was already open.
+    final next = widget.initialFilter;
+    if (next != null && next != oldWidget.initialFilter && _filters.any((f) => f.$1 == next)) {
+      setState(() {
+        _filter = next;
+      });
+    }
+  }
+
   bool _keep(JobModel j) {
     switch (_filter) {
       case 'needs':
