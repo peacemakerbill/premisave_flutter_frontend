@@ -49,6 +49,8 @@ dependencies:
   pdfrx: ^2.0.0
   # Writes the PDF files of the export sheet. pdfrx above only shows PDFs.
   pdf: ^3.11.1
+  # The picture reader behind pdf needs archive 4.4 or newer. Older 4.0.x versions break its build.
+  archive: ^4.4.0
   # Audio and video calls. LiveKit is the media engine. flutter_webrtc is pulled in by livekit_client; it is listed
   # here because the call screen uses its screen capture helpers directly.
   livekit_client: ^2.13.1

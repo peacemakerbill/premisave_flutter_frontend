@@ -342,7 +342,7 @@ class _StatementSheetState extends ConsumerState<StatementSheet> {
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: ExportButton(label: 'Export statement', build: () => statementTable(s)),
+                  child: ExportButton(label: 'Export statement', tableBuilder: () => statementTable(s)),
                 ),
               ],
             );

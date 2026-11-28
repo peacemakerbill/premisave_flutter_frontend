@@ -249,7 +249,7 @@ class StatementTab extends ConsumerWidget {
         children: <Widget>[
           Align(
             alignment: Alignment.centerRight,
-            child: ExportButton(label: 'Export statement', build: () => statementTable(WalletStatement.fromJson(answer))),
+            child: ExportButton(label: 'Export statement', tableBuilder: () => statementTable(WalletStatement.fromJson(answer))),
           ),
           const SizedBox(height: 10),
           PCard(child: MapDetail(answer)),

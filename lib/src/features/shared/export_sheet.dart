@@ -32,11 +32,11 @@ Future<void> showExportSheet(BuildContext context, ExportTable table) {
   );
 }
 
-/// A button that opens the export sheet. [build] runs when it is pressed, so the table reflects what is on screen then.
+/// A button that opens the export sheet. [tableBuilder] runs when it is pressed, so the table reflects what is on screen then.
 class ExportButton extends StatelessWidget {
-  const ExportButton({super.key, required this.build, this.label = 'Export', this.compact = false});
+  const ExportButton({super.key, required this.tableBuilder, this.label = 'Export', this.compact = false});
 
-  final ExportTable Function() build;
+  final ExportTable Function() tableBuilder;
   final String label;
 
   /// An icon only, for tight places.
@@ -47,12 +47,12 @@ class ExportButton extends StatelessWidget {
     if (compact) {
       return IconButton(
         tooltip: label,
-        onPressed: () => showExportSheet(context, build()),
+        onPressed: () => showExportSheet(context, tableBuilder()),
         icon: const Icon(Icons.file_download_outlined),
       );
     }
     return OutlinedButton.icon(
-      onPressed: () => showExportSheet(context, build()),
+      onPressed: () => showExportSheet(context, tableBuilder()),
       icon: const Icon(Icons.file_download_outlined, size: 19),
       label: Text(label),
     );

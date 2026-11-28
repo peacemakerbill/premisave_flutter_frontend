@@ -566,7 +566,7 @@ class _ReportBlockState extends State<_ReportBlock> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Align(alignment: Alignment.centerRight, child: ExportButton(build: () => tableFromObject(data, title: widget.title))),
+            Align(alignment: Alignment.centerRight, child: ExportButton(tableBuilder: () => tableFromObject(data, title: widget.title))),
             const SizedBox(height: 8),
             PCard(child: MapDetail(data)),
           ],

@@ -531,7 +531,7 @@ class _ResourceSectionState extends State<ResourceSection> {
     return ExportButton(
       compact: compact,
       label: compact ? 'Export this list' : 'Export',
-      build: () => tableFromRecords(shownItems, title: _exportTitle, hidden: widget.hidden),
+      tableBuilder: () => tableFromRecords(shownItems, title: _exportTitle, hidden: widget.hidden),
     );
   }
 
@@ -859,7 +859,7 @@ class _ResourceViewState extends State<ResourceView> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Align(
                         alignment: Alignment.centerRight,
-                        child: ExportButton(build: () => tableFromObject(data, title: widget.exportTitle!, hidden: widget.hidden)),
+                        child: ExportButton(tableBuilder: () => tableFromObject(data, title: widget.exportTitle!, hidden: widget.hidden)),
                       ),
                     ),
                   if (data.isEmpty)

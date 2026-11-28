@@ -65,7 +65,7 @@ class _AskThenShowState extends State<AskThenShow> {
                 if (widget.exportTitle != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Align(alignment: Alignment.centerRight, child: ExportButton(build: () => tableFromObject(_answer!, title: widget.exportTitle!))),
+                    child: Align(alignment: Alignment.centerRight, child: ExportButton(tableBuilder: () => tableFromObject(_answer!, title: widget.exportTitle!))),
                   ),
                 PCard(child: MapDetail(_answer!)),
               ],
