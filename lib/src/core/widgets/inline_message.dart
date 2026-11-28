@@ -35,7 +35,7 @@ class InlineMessage extends StatelessWidget {
         icon = Icons.error_outline_rounded;
         break;
     }
-    return Container(
+    final box = Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
@@ -56,11 +56,14 @@ class InlineMessage extends StatelessWidget {
                 if (actionLabel != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: GestureDetector(
-                      onTap: onAction,
-                      child: Text(
-                        actionLabel!,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: c, decoration: TextDecoration.underline),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onAction,
+                        child: Text(
+                          actionLabel!,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: c, decoration: TextDecoration.underline),
+                        ),
                       ),
                     ),
                   ),
@@ -69,6 +72,12 @@ class InlineMessage extends StatelessWidget {
           ),
         ],
       ),
+    );
+    // A message with an action is one big button: the hand cursor shows over all of it and a tap anywhere does the action.
+    if (onAction == null) return box;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onAction, child: box),
     );
   }
 }
