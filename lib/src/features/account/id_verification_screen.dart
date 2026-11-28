@@ -220,7 +220,7 @@ class _IdVerificationScreenState extends ConsumerState<IdVerificationScreen> {
             const SizedBox(height: 6),
             for (final tip in const <String>[
               'Lay the document flat in even light, without a flash glare.',
-              'Fill the picture with it, all four corners in view.',
+              'Keep all four corners in view and get close, so the card is large in the picture. We crop, turn and straighten it for you.',
               'Take it with the camera. Pictures saved from an editing app are refused.',
               'We read the name, number and expiry date. The picture is deleted straight away and never stored.',
             ])
