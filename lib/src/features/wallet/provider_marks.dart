@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/theme/brand.dart';
 
@@ -358,4 +360,154 @@ class _Glyph {
     c.restore();
     c.drawLine(o(0.39, 0.18), o(0.61, 0.18), line(color: Colors.white, width: 0.05));
   }
+}
+
+/// Which official logo files are in assets/logos. Read once, then answered at once.
+class LogoShelf {
+  static Set<String>? _ready;
+  static Future<Set<String>>? _loading;
+
+  static String pathOf(String name) => 'assets/logos/$name.svg';
+
+  /// Null until the list has been read.
+  static bool? hasNow(String name) => _ready?.contains(pathOf(name));
+
+  static Future<bool> has(String name) async {
+    _loading ??= _read();
+    return (await _loading!).contains(pathOf(name));
+  }
+
+  static Future<Set<String>> _read() async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      _ready = manifest.listAssets().toSet();
+    } catch (_) {
+      _ready = <String>{};
+    }
+    return _ready!;
+  }
+}
+
+/// A provider's official logo when its file is in assets/logos, on a white tile with a soft moving shine. When there
+/// is no name, or no file, it shows the drawn [ProviderMark] instead, so a missing file never leaves a hole.
+class ProviderLogo extends StatelessWidget {
+  const ProviderLogo(this.name, {super.key, required this.mark, required this.color, this.size = 44});
+
+  final String? name;
+  final MarkKind mark;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final file = name;
+    if (file == null || file.isEmpty) return ProviderMark(mark, color: color, size: size);
+    return FutureBuilder<bool>(
+      future: LogoShelf.has(file),
+      initialData: LogoShelf.hasNow(file),
+      builder: (context, snap) {
+        if (snap.data == true) return _LogoTile(path: LogoShelf.pathOf(file), color: color, size: size);
+        return ProviderMark(mark, color: color, size: size);
+      },
+    );
+  }
+}
+
+class _LogoTile extends StatefulWidget {
+  const _LogoTile({required this.path, required this.color, required this.size});
+
+  final String path;
+  final Color color;
+  final double size;
+
+  @override
+  State<_LogoTile> createState() => _LogoTileState();
+}
+
+class _LogoTileState extends State<_LogoTile> with SingleTickerProviderStateMixin {
+  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600));
+  bool? _still;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still == _still) return;
+    _still = still;
+    if (still) {
+      _clock.stop();
+      _clock.value = 0;
+    } else {
+      _clock.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    final radius = BorderRadius.circular(s * 0.28);
+    return RepaintBoundary(
+      child: Container(
+        width: s,
+        height: s,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: widget.color.op(0.25)),
+          boxShadow: <BoxShadow>[BoxShadow(color: widget.color.op(0.18), blurRadius: s * 0.22, offset: Offset(0, s * 0.06))],
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              Padding(
+                padding: EdgeInsets.all(s * 0.16),
+                child: AnimatedBuilder(
+                  animation: _clock,
+                  builder: (context, child) => Transform.scale(scale: 1 + 0.025 * math.sin(2 * math.pi * _clock.value), child: child),
+                  child: SvgPicture.asset(widget.path, fit: BoxFit.contain),
+                ),
+              ),
+              IgnorePointer(child: CustomPaint(painter: _ShinePainter(_clock, widget.color))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A band of light that crosses the tile during the first part of each cycle and then rests.
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.clock, this.color) : super(repaint: clock);
+
+  final Animation<double> clock;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final run = (clock.value / 0.45).clamp(0.0, 1.0);
+    if (run <= 0 || run >= 1) return;
+    final s = size.shortestSide;
+    final x = (run * 1.8 - 0.5) * s;
+    canvas.drawPath(
+      Path()
+        ..moveTo(x, 0)
+        ..lineTo(x + s * 0.22, 0)
+        ..lineTo(x + s * 0.22 - s * 0.35, s)
+        ..lineTo(x - s * 0.35, s)
+        ..close(),
+      Paint()..color = color.op(0.16),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ShinePainter old) => old.color != color;
 }

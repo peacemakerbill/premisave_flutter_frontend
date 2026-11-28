@@ -35,7 +35,7 @@ class LinkedAccountsTab extends StatelessWidget {
                   height: 46,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[ProviderMark(p.mark, color: p.color, size: 26), const SizedBox(width: 9), Text(p.name)],
+                    children: <Widget>[ProviderLogo(p.logo, mark: p.mark, color: p.color, size: 26), const SizedBox(width: 9), Text(p.name)],
                   ),
                 ),
             ],
@@ -52,18 +52,21 @@ class LinkedAccountsTab extends StatelessWidget {
 }
 
 class _Provider {
-  const _Provider(this.name, this.mark, this.color);
+  const _Provider(this.name, this.logo, this.mark, this.color);
 
   final String name;
+
+  /// The file name, without .svg, of the official logo in assets/logos.
+  final String logo;
   final MarkKind mark;
   final Color color;
 }
 
-const _mpesa = _Provider('M-Pesa', MarkKind.phone, Color(0xFF2E9E5B));
-const _paypal = _Provider('PayPal', MarkKind.wallet, Color(0xFF1F5FBF));
-const _stripe = _Provider('Stripe', MarkKind.card, Color(0xFF635BFF));
-const _flutterwave = _Provider('Flutterwave', MarkKind.waves, Color(0xFFE08A00));
-const _nowpayments = _Provider('NOWPayments', MarkKind.coin, Color(0xFF0F9AA8));
+const _mpesa = _Provider('M-Pesa', 'mpesa', MarkKind.phone, Color(0xFF2E9E5B));
+const _paypal = _Provider('PayPal', 'paypal', MarkKind.wallet, Color(0xFF1F5FBF));
+const _stripe = _Provider('Stripe', 'stripe', MarkKind.card, Color(0xFF635BFF));
+const _flutterwave = _Provider('Flutterwave', 'flutterwave', MarkKind.waves, Color(0xFFE08A00));
+const _nowpayments = _Provider('NOWPayments', 'nowpayments', MarkKind.coin, Color(0xFF0F9AA8));
 const List<_Provider> _providers = <_Provider>[_mpesa, _paypal, _stripe, _flutterwave, _nowpayments];
 
 /// The coins offered when saving an address. Any other NOWPayments code can be typed in the box under it.
@@ -80,6 +83,15 @@ const Map<String, String> _coins = <String, String>{
   'doge': 'Dogecoin (DOGE)',
   'bnbbsc': 'BNB on BNB Chain',
 };
+
+/// The logo file for a card brand or a test card key, or null when it has none.
+String? _brandLogo(String brand) {
+  final b = brand.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+  if (b.startsWith('visa')) return 'visa';
+  if (b.startsWith('mastercard')) return 'mastercard';
+  if (b == 'amex' || b.startsWith('americanexpress')) return 'amex';
+  return null;
+}
 
 Future<void> _open(String? url) async {
   if (url == null || url.isEmpty) return;
@@ -184,7 +196,7 @@ class _Panel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              ProviderMark(mark ?? provider.mark, color: provider.color, size: 46),
+              ProviderLogo(mark == null ? provider.logo : null, mark: mark ?? provider.mark, color: provider.color, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -274,10 +286,13 @@ class _Buttons extends StatelessWidget {
 
 /// One saved thing in a list (a card, an address) with its own actions.
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.color, required this.mark, required this.title, this.subtitle, this.badge, this.trailing});
+  const _ItemTile({required this.color, required this.mark, this.logo, required this.title, this.subtitle, this.badge, this.trailing});
 
   final Color color;
   final MarkKind mark;
+
+  /// A logo file name from assets/logos to show instead of the drawn mark when it exists.
+  final String? logo;
   final String title;
   final String? subtitle;
   final String? badge;
@@ -295,7 +310,7 @@ class _ItemTile extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          ProviderMark(mark, color: color, size: 40),
+          ProviderLogo(logo, mark: mark, color: color, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -632,6 +647,7 @@ class _StripeView extends ConsumerWidget {
                 _ItemTile(
                   color: _stripe.color,
                   mark: MarkKind.card,
+                  logo: _brandLogo(pick(c, <String>['brand'])),
                   title: '${pick(c, <String>['brand'], 'Card')} ending ${pick(c, <String>['last4'])}',
                   subtitle: <String>[
                     if (pick(c, <String>['expMonth']).isNotEmpty) 'Expires ${pick(c, <String>['expMonth'])}/${pick(c, <String>['expYear'])}',
@@ -685,6 +701,7 @@ class _StripeView extends ConsumerWidget {
                   _ItemTile(
                     color: _stripe.color,
                     mark: MarkKind.card,
+                    logo: _brandLogo(pick(c, <String>['key'])),
                     title: pick(c, <String>['label'], 'Test card'),
                     subtitle: pick(c, <String>['note']),
                     trailing: PButton(
