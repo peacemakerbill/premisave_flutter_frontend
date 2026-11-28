@@ -299,7 +299,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 label: 'Role',
                 value: _role,
                 enabled: !self,
-                options: <PChoice<Role>>[for (final r in Role.values.where((r) => r != Role.technician || _role == Role.technician)) PChoice<Role>(r, r.label)],
+                options: <PChoice<Role>>[for (final r in Role.values) PChoice<Role>(r, r.label)],
                 onChanged: (r) => setState(() => _role = r ?? _role),
               ),
               const SizedBox(height: 6),

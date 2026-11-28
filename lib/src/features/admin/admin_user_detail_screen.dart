@@ -51,8 +51,7 @@ class _AdminUserDetailScreenState extends ConsumerState<AdminUserDetailScreen> {
         shrinkWrap: true,
         children: <Widget>[
           const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Change role', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          // Technicians come through the application and its review, so a role change never makes someone one.
-          for (final r in Role.values.where((r) => r != Role.technician || u.role == Role.technician))
+          for (final r in Role.values)
             ListTile(
               title: Text(r.label, style: const TextStyle(fontWeight: FontWeight.w700)),
               trailing: r == u.role ? const Icon(Icons.check_rounded) : null,

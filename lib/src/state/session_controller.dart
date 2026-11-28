@@ -13,22 +13,38 @@ import 'providers.dart';
 enum SessionStatus { booting, signedOut, signedIn }
 
 class SessionState {
-  const SessionState({this.status = SessionStatus.booting, this.user, this.notice});
+  const SessionState({this.status = SessionStatus.booting, this.user, this.notice, this.viewAsClient = false});
 
   final SessionStatus status;
   final UserModel? user;
+
+  /// A home owner or technician who chose to use the app as a client, the way a seller on a marketplace can shop as a buyer.
+  /// Only the view changes: the account keeps its own role, so nothing about permissions on the server changes.
+  final bool viewAsClient;
 
   /// One-off message for the sign-in screen, for example "Your session expired".
   final String? notice;
 
   bool get isSignedIn => status == SessionStatus.signedIn && user != null;
-  Role get role => user?.role ?? Role.client;
+
+  /// The accounts that have a dashboard of their own and may also use the client one.
+  bool get canSwitchView => user != null && (user!.role == Role.homeOwner || user!.role == Role.technician);
+
+  /// True while a home owner or technician is looking at the client dashboard.
+  bool get inClientView => viewAsClient && canSwitchView;
+
+  /// The role the screens are built for. It is the client's while the client dashboard is chosen.
+  Role get role => inClientView ? Role.client : (user?.role ?? Role.client);
+
+  /// The role the account really has, whatever dashboard is showing.
+  Role get ownRole => user?.role ?? Role.client;
 }
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
 
 class SessionController extends Notifier<SessionState> {
   static const _kUser = 'ps_cached_user';
+  static const _kClientView = 'ps_view_as_client';
 
   @override
   SessionState build() {
@@ -44,17 +60,18 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
     final cached = await _readCachedUser();
+    final clientView = await _readClientView();
     try {
       final me = await ref.read(profileRepositoryProvider).me();
       await _cacheUser(me);
-      state = SessionState(status: SessionStatus.signedIn, user: me);
+      state = SessionState(status: SessionStatus.signedIn, user: me, viewAsClient: clientView);
     } on ApiException catch (e) {
       if (e.isUnauthorized || e.isForbidden) {
         await _wipe();
         state = const SessionState(status: SessionStatus.signedOut);
       } else if (cached != null) {
         // Offline or the server is down: keep the person in, with what we last saw.
-        state = SessionState(status: SessionStatus.signedIn, user: cached);
+        state = SessionState(status: SessionStatus.signedIn, user: cached, viewAsClient: clientView);
       } else {
         state = SessionState(status: SessionStatus.signedOut, notice: e.message);
       }
@@ -140,18 +157,33 @@ class SessionController extends Notifier<SessionState> {
   Future<void> refreshUser() async {
     final me = await ref.read(profileRepositoryProvider).me();
     await _cacheUser(me);
-    state = SessionState(status: SessionStatus.signedIn, user: me);
+    state = SessionState(status: SessionStatus.signedIn, user: me, viewAsClient: state.viewAsClient);
   }
 
   void setUser(UserModel user) {
     _cacheUser(user);
-    state = SessionState(status: SessionStatus.signedIn, user: user);
+    state = SessionState(status: SessionStatus.signedIn, user: user, viewAsClient: state.viewAsClient);
   }
 
   void clearNotice() {
     if (state.notice != null) {
-      state = SessionState(status: state.status, user: state.user);
+      state = SessionState(status: state.status, user: state.user, viewAsClient: state.viewAsClient);
     }
+  }
+
+  /// Chooses the client dashboard (true) or the account's own dashboard (false). It is remembered on this device.
+  Future<void> setClientView(bool on) async {
+    final u = state.user;
+    if (u == null || state.status != SessionStatus.signedIn) return;
+    state = SessionState(status: state.status, user: u, notice: state.notice, viewAsClient: on);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (on) {
+        await prefs.setBool(_kClientView, true);
+      } else {
+        await prefs.remove(_kClientView);
+      }
+    } catch (_) {}
   }
 
   // ------------------------------------------------------------------ internals
@@ -168,6 +200,10 @@ class SessionController extends Notifier<SessionState> {
     try {
       final me = await ref.read(profileRepositoryProvider).me();
       await _cacheUser(me);
+      // A new sign in starts on the account's own dashboard.
+      try {
+        (await SharedPreferences.getInstance()).remove(_kClientView);
+      } catch (_) {}
       state = SessionState(status: SessionStatus.signedIn, user: me);
     } catch (_) {
       await _wipe();
@@ -206,10 +242,20 @@ class SessionController extends Notifier<SessionState> {
     return null;
   }
 
+  Future<bool> _readClientView() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_kClientView) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _forgetUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_kUser);
+      await prefs.remove(_kClientView);
     } catch (_) {}
   }
 }

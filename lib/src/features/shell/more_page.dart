@@ -9,6 +9,7 @@ import '../../state/developer_portal.dart';
 import '../../state/messenger_controller.dart';
 import '../../state/session_controller.dart';
 import 'nav.dart';
+import 'role_switch.dart';
 
 /// The More tab on a phone: every section that did not fit in the bottom bar, then the tools and information pages.
 class MorePage extends ConsumerWidget {
@@ -26,6 +27,10 @@ class MorePage extends ConsumerWidget {
       children: <Widget>[
         const PageTitle('More', subtitle: 'Every part of Premisave in one place.'),
         const SizedBox(height: 8),
+        if (canSwitchDashboard(ref)) ...<Widget>[
+          const SectionHeader('Dashboard'),
+          const MenuGroup(children: <Widget>[RoleSwitchTile()]),
+        ],
         if (overflow.isNotEmpty) ...<Widget>[
           const SectionHeader('Sections'),
           MenuGroup(

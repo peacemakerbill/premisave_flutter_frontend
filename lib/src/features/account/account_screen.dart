@@ -8,6 +8,7 @@ import '../../roles/permissions.dart';
 import '../../roles/role_registry.dart';
 import '../../state/session_controller.dart';
 import '../../core/theme/palette.dart';
+import '../shell/role_switch.dart';
 import 'profile_completeness.dart';
 
 /// Account hub: profile, security, preferences and sign out.
@@ -54,6 +55,10 @@ class AccountScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (canSwitchDashboard(ref)) ...<Widget>[
+            const SectionHeader('Dashboard'),
+            const MenuGroup(children: <Widget>[RoleSwitchTile()]),
+          ],
           const SectionHeader('Profile'),
           MenuGroup(
             children: <Widget>[

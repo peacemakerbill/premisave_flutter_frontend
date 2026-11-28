@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
@@ -63,8 +64,32 @@ String displayValue(Object? v) {
     final d = DateTime.tryParse(s);
     if (d != null) return formatDate(d);
   }
-  if (s.length < 40 && RegExp(r'^[A-Z][A-Z0-9_]+$').hasMatch(s)) return sentence(s);
+  if (s.length < 40 && RegExp(r'^[A-Z][A-Z0-9_]+$').hasMatch(s)) return brandWords(sentence(s));
   return s;
+}
+
+/// "Mpesa c2b" as "M-Pesa C2B", "B2c" as "B2C": the names of payment channels written the way they are known.
+String brandWords(String s) {
+  var t = s.replaceAll(RegExp(r'\bmpesa\b', caseSensitive: false), 'M-Pesa');
+  t = t.replaceAllMapped(RegExp(r'\b([bBcC])2([bBcC])\b'), (m) => '${m[1]!.toUpperCase()}2${m[2]!.toUpperCase()}');
+  return t.replaceAll(RegExp(r'\bpaypal\b', caseSensitive: false), 'PayPal').replaceAll(RegExp(r'\bnowpayments\b', caseSensitive: false), 'NOWPayments');
+}
+
+/// Fields that hold a code issued by a payment provider or by us to tell a payment apart: M-Pesa receipt numbers, checkout
+/// request ids, order references. They are written in capitals, so a code read out over the phone is read the same way.
+final RegExp _codeKey = RegExp(r'(reference|receipt|checkout|conversation|originator|merchantRequest|payAddress|trackingId|transactionId|orderId|paymentId)', caseSensitive: false);
+
+/// Fields that hold a currency code, shown as KES and USD.
+bool _isCurrencyKey(String key) => key == 'currency' || key == 'currencyCode' || key.endsWith('Currency');
+
+/// A value in the way a detail row shows it: codes and currencies in capitals, everything else as [displayValue].
+String detailValue(String key, Object? value) {
+  // Links and addresses are left as they are, whatever the field is called.
+  if (value is String && value.isNotEmpty && !value.contains(RegExp(r'[\s/:@]'))) {
+    if (_isCurrencyKey(key) && value.length <= 5) return value.toUpperCase();
+    if (_codeKey.hasMatch(key)) return value.toUpperCase();
+  }
+  return displayValue(value);
 }
 
 const Set<String> _alwaysHidden = <String>{'_id', '__v', '_class', 'password', 'passwordHash', 'secret', 'version'};
@@ -77,6 +102,9 @@ const Set<String> _quietFlags = <String>{'deleted', 'archived', 'isDeleted', 'is
 
 final RegExp _machineId = RegExp(r'^[0-9a-fA-F]{20,}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F-]{20,}$');
 final RegExp _moneyKey = RegExp(r'(amount|total|price|rate|fee|balance|rent|cost|deposit|charge|commission|revenue|payout)', caseSensitive: false);
+
+/// Names that look like money but are a percentage, a count or a rate between currencies.
+final RegExp _notMoney = RegExp(r'^(rateApplied|exchangeRate)$|(commission|exchange|interest|tax|discount|conversion)Rate$|(percent|percentage|count|number)$', caseSensitive: false);
 
 bool _isIdKey(String key) => key == 'id' || key.endsWith('Id') || key.endsWith('Ids') || key.endsWith('ID');
 
@@ -99,6 +127,20 @@ class MapDetail extends StatelessWidget {
   String? get _currency {
     final c = data['currency'] ?? data['currencyCode'];
     return c is String && c.trim().isNotEmpty ? c.trim().toUpperCase() : null;
+  }
+
+  /// The currency an amount is in. A field that belongs to another currency names it: `priceAmount` is in `priceCurrency`,
+  /// `nativeAmount` in `nativeCurrency`, and a field ending in Usd or Kes says so. Any other amount is in the record's own.
+  String? _currencyOf(String key) {
+    final lower = key.toLowerCase();
+    if (lower.endsWith('usd')) return 'USD';
+    if (lower.endsWith('kes')) return 'KES';
+    final prefix = key.replaceFirst(RegExp(r'(Amount|Total|Fee|Price|Value)$'), '');
+    if (prefix.isNotEmpty && prefix != key) {
+      final own = data['${prefix}Currency'];
+      if (own is String && own.trim().isNotEmpty) return own.trim().toUpperCase();
+    }
+    return _currency;
   }
 
   @override
@@ -155,12 +197,22 @@ class MapDetail extends StatelessWidget {
         record.add(_DetailRow(humanize(key), displayValue(value), depth, quiet: true));
         return;
       }
-      if (currency != null && value is num && _moneyKey.hasMatch(key)) {
-        usedCurrency = true;
-        rows.add(_DetailRow(humanize(key), formatMoney(value, currency), depth));
+      if (value is num && _moneyKey.hasMatch(key) && !_notMoney.hasMatch(key)) {
+        final inCurrency = _currencyOf(key);
+        if (inCurrency != null) {
+          if (inCurrency == currency) usedCurrency = true;
+          rows.add(_DetailRow(humanize(key), formatMoney(value, inCurrency), depth));
+          return;
+        }
+      }
+      if (_isCurrencyKey(key) && value is String && value.length <= 5) {
+        // "priceCurrency" next to a "priceAmount" is already in the amount, so it is not shown twice.
+        final prefix = key.substring(0, key.length - 'Currency'.length);
+        if (prefix.isNotEmpty && data['${prefix}Amount'] is num) return;
+        rows.add(_DetailRow(humanize(key), value.toUpperCase(), depth));
         return;
       }
-      rows.add(_DetailRow(humanize(key), displayValue(value), depth));
+      rows.add(_DetailRow(humanize(key), detailValue(key, value), depth));
     });
     if (currency != null && !usedCurrency) rows.add(_DetailRow('Currency', currency, depth));
     rows.addAll(record);
@@ -289,7 +341,7 @@ class _DetailRow extends StatelessWidget {
 
 /// How one record reads as a row in a list.
 class RowView {
-  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header});
+  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header, this.card});
 
   final String Function(Json m) title;
   final String? Function(Json m)? subtitle;
@@ -305,6 +357,10 @@ class RowView {
 
   /// Shown above the details in the pop-up that opens from the row, for example the cards of the people involved.
   final Widget Function(BuildContext context, Json m)? header;
+
+  /// Draws the whole card of a row, for lists that need more than a title, a line and an amount. It gets what to call when the
+  /// card is tapped, which opens the record. [title] is still used for the heading of the pop-up.
+  final Widget Function(BuildContext context, Json m, VoidCallback onTap)? card;
 }
 
 /// Something a person can do to a record, or from the top of a list when [item] is empty.
@@ -489,11 +545,66 @@ class _ResourceSectionState extends State<ResourceSection> {
   String _query = '';
   final TextEditingController _search = TextEditingController();
 
+  /// What each record can be found by, with the name, email, username and phone of the people it names. Records only carry
+  /// a user id, so the people are looked up once and kept, which lets a search for a name or an email find their records.
+  final Expando<String> _found = Expando<String>('search text');
+  final Expando<String> _folks = Expando<String>('people text');
+  int _round = 0;
+
   @override
   void initState() {
     super.initState();
     _choice = widget.defaultSort;
-    _future = widget.load();
+    _future = _loaded();
+  }
+
+  Future<List<Json>> _loaded() {
+    final round = ++_round;
+    return widget.load().then((list) {
+      _lookUpPeople(list, round);
+      return list;
+    });
+  }
+
+  Future<void> _lookUpPeople(List<Json> list, int round) async {
+    final wanted = <String, List<Json>>{};
+    for (final item in list) {
+      for (final (_, person) in peopleOf(item)) {
+        final key = person.key;
+        if (key != null) wanted.putIfAbsent(key, () => <Json>[]).add(item);
+      }
+    }
+    if (wanted.isEmpty || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final keys = wanted.keys.toList();
+    for (var i = 0; i < keys.length; i += 8) {
+      final batch = keys.skip(i).take(8).toList();
+      await Future.wait(batch.map((key) async {
+        try {
+          final user = await container.read(personProvider(key).future);
+          if (user == null) return;
+          final text = <String>[user.fullName, user.username, user.email, user.phoneNumber, user.country, user.role.label, user.id].where((s) => s.trim().isNotEmpty).join(' ');
+          for (final item in wanted[key]!) {
+            _folks[item] = '${_folks[item] ?? ''} $text';
+            _found[item] = null;
+          }
+        } catch (_) {
+          // A person who cannot be looked up is still found by what the record says.
+        }
+      }));
+      if (!mounted || round != _round) return;
+      // Redraw while someone is searching, so results appear as the names arrive.
+      if (_query.trim().isNotEmpty) setState(() {});
+    }
+  }
+
+  bool _matches(Json item) {
+    var text = _found[item];
+    if (text == null) {
+      text = searchTextOf(item, extra: _folks[item] ?? '');
+      _found[item] = text;
+    }
+    return textMatches(text, _query);
   }
 
   @override
@@ -511,7 +622,7 @@ class _ResourceSectionState extends State<ResourceSection> {
   void _reload() {
     if (!mounted) return;
     setState(() {
-      _future = widget.load();
+      _future = _loaded();
     });
   }
 
@@ -614,7 +725,7 @@ class _ResourceSectionState extends State<ResourceSection> {
                 }
               }
             }
-            final matching = _query.trim().isEmpty ? all : all.where((m) => itemMatches(m, _query)).toList();
+            final matching = _query.trim().isEmpty ? all : all.where(_matches).toList();
             final items = sortItems(matching, active, descending);
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -689,6 +800,8 @@ class _RowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final custom = row.card;
+    if (custom != null) return custom(context, item, onTap);
     final subtitle = row.subtitle?.call(item);
     final status = row.status?.call(item);
     final trailing = row.trailing?.call(item);

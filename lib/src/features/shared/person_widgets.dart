@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +8,11 @@ import '../../core/theme/palette.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/user_model.dart';
+import '../../roles/permissions.dart';
+import '../../roles/role_registry.dart';
 import '../../state/providers.dart';
+import '../../state/session_controller.dart';
+import 'service_widgets.dart';
 
 /// A person looked up from whatever a record knows about them, with their picture. The key is made by [PersonRef.key] and
 /// holds the user id, the email and the id of a property service tenant record, any of which may be empty. They are tried
@@ -122,12 +127,15 @@ Future<void> openPerson(BuildContext context, WidgetRef ref, PersonRef person, {
 /// A round profile picture that looks the person up. [size] is its width. Tapping it opens the person's profile. When
 /// nothing is known about the person, [fallback] is shown if it is given.
 class PersonAvatar extends ConsumerWidget {
-  const PersonAvatar(this.person, {super.key, this.size = 42, this.tappable = true, this.fallback});
+  const PersonAvatar(this.person, {super.key, this.size = 42, this.tappable = true, this.fallback, this.preview = false});
 
   final PersonRef person;
   final double size;
   final bool tappable;
   final Widget? fallback;
+
+  /// Opens a small profile pop-up instead of the whole profile, with a button for the whole profile.
+  final bool preview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -142,9 +150,173 @@ class PersonAvatar extends ConsumerWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => openPerson(context, ref, person),
+        onTap: () => preview ? showPersonPreview(context, ref, person) : openPerson(context, ref, person),
         child: avatar,
       ),
+    );
+  }
+}
+
+/// A person's full name, looked up from whatever the record knows. It shows the record's own wording while the account is
+/// being found, and keeps it when nobody is found.
+class PersonNameText extends ConsumerWidget {
+  const PersonNameText(this.person, {super.key, this.style, this.maxLines = 1});
+
+  final PersonRef person;
+  final TextStyle? style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = person.key;
+    final user = key == null ? null : ref.watch(personProvider(key)).valueOrNull;
+    final full = user?.fullName.trim() ?? '';
+    return Text(full.isNotEmpty ? full : person.label, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
+  }
+}
+
+/// Email, username and phone of a person in one muted line, for under a name on a list row.
+class PersonContactText extends ConsumerWidget {
+  const PersonContactText(this.person, {super.key, this.style});
+
+  final PersonRef person;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = person.key;
+    final user = key == null ? null : ref.watch(personProvider(key)).valueOrNull;
+    final email = (user?.email.isNotEmpty ?? false) ? user!.email : (person.email ?? '');
+    final parts = <String>[
+      if (user != null && user.username.isNotEmpty) '@${user.username}',
+      if (email.isNotEmpty) email,
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Text(
+      parts.join('  ·  '),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style ?? TextStyle(fontSize: 12.5, color: context.mutedColor),
+    );
+  }
+}
+
+/// A small profile pop-up for a person: picture, name, how to reach them and the state of the account, with buttons for the
+/// whole profile and, for administrators, the account page.
+Future<void> showPersonPreview(BuildContext context, WidgetRef ref, PersonRef person) => showPersonPreviewFrom(context, person);
+
+/// Same as [showPersonPreview], for code that has no reference at hand.
+Future<void> showPersonPreviewFrom(BuildContext context, PersonRef person) async {
+  if (!person.isKnown) return;
+  await showFormSheet<void>(
+    context,
+    title: 'Profile',
+    child: _PersonPreview(person),
+  );
+}
+
+class _PersonPreview extends ConsumerWidget {
+  const _PersonPreview(this.person);
+
+  final PersonRef person;
+
+  Widget _fact(BuildContext context, String label, String value, {bool copy = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.borderColor.op(0.55)))),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(flex: 2, child: Text(label, style: TextStyle(fontSize: 12.5, color: context.mutedColor))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          if (copy)
+            InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: value));
+                showToast(context, 'Copied');
+              },
+              child: Padding(padding: const EdgeInsets.only(left: 8), child: Icon(Icons.copy_rounded, size: 16, color: context.mutedColor)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = person.key!;
+    final found = ref.watch(personProvider(key));
+    if (found.isLoading) {
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator()));
+    }
+    final user = found.valueOrNull;
+    final name = (user?.fullName.trim().isNotEmpty ?? false) ? user!.fullName.trim() : person.label;
+    final email = (user?.email.isNotEmpty ?? false) ? user!.email : (person.email ?? '');
+    final id = user?.id ?? '';
+    final address = <String>[if (user != null && user.address1.isNotEmpty) user.address1, if (user != null && user.address2.isNotEmpty) user.address2].join(', ');
+    final me = ref.read(sessionProvider);
+    final canManage = id.isNotEmpty && me.ownRole.can(Capability.manageUsers);
+
+    void go(String path) {
+      final router = GoRouter.of(context);
+      Navigator.of(context).pop();
+      router.push(path);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            UserAvatar(initials: initialsOf(name), imageUrl: user?.profilePictureUrl ?? person.picture, size: 64),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  if (user != null && user.username.isNotEmpty) Text('@${user.username}', style: TextStyle(fontSize: 13, color: context.mutedColor)),
+                  if (user != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          StatusPill(user.role.label, color: context.pal.accent, dense: true),
+                          if (user.verified) const StatusPill('Verified', color: Brand.success, dense: true),
+                          if (user.archived) const StatusPill('Archived', color: Brand.warning, dense: true) else if (!user.active) const StatusPill('Deactivated', color: Brand.danger, dense: true),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (email.isNotEmpty) _fact(context, 'Email', email, copy: true),
+        if (user != null && user.phoneNumber.isNotEmpty) _fact(context, 'Phone', user.phoneNumber, copy: true),
+        if (user != null && user.country.isNotEmpty) _fact(context, 'Country', user.country),
+        if (address.isNotEmpty) _fact(context, 'Address', address),
+        if (user != null) _fact(context, 'Identity', user.idVerified ? 'Verified' : 'Not verified'),
+        if (id.isNotEmpty) _fact(context, 'Account ID', id.toUpperCase(), copy: true),
+        if (id.isEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('This person has no Premisave account to open.', style: TextStyle(fontSize: 13, color: context.mutedColor))),
+        const SizedBox(height: 16),
+        if (id.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              PButton(label: 'Open profile', icon: Icons.person_outline_rounded, small: true, onPressed: () => go('/people/$id')),
+              if (canManage) PButton(label: 'Manage account', icon: Icons.manage_accounts_outlined, small: true, kind: PButtonKind.outline, onPressed: () => go('/admin/users/$id')),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -195,7 +367,10 @@ class PersonLine extends ConsumerWidget {
 /// A person's picture, name, username and email, for the top of a detail pop-up. [role] says what they were in the record,
 /// for example "Sent by" or "Received by".
 class PersonCard extends ConsumerWidget {
-  const PersonCard(this.person, {super.key, this.role, this.inPopup = true, this.details = const <String>[], this.badges = const <Widget>[]});
+  const PersonCard(this.person, {super.key, this.role, this.inPopup = true, this.details = const <String>[], this.badges = const <Widget>[], this.preview = false});
+
+  /// Opens a small profile pop-up when tapped, instead of going straight to the whole profile.
+  final bool preview;
 
   final PersonRef person;
   final String? role;
@@ -253,7 +428,7 @@ class PersonCard extends ConsumerWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => openPerson(context, ref, person, closePopup: inPopup),
+        onTap: () => preview ? showPersonPreview(context, ref, person) : openPerson(context, ref, person, closePopup: inPopup),
         child: card,
       ),
     );
@@ -412,6 +587,6 @@ Widget walletRowHeader(BuildContext context, Map<String, dynamic> m) {
   if (people.isEmpty) return const SizedBox.shrink();
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[for (final p in people) PersonCard(p.$2, role: p.$1)],
+    children: <Widget>[for (final p in people) PersonCard(p.$2, role: p.$1, preview: true)],
   );
 }

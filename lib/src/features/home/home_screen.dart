@@ -14,6 +14,7 @@ import '../../state/data_providers.dart';
 import '../../state/developer_portal.dart';
 import '../../state/session_controller.dart';
 import '../../state/technician_providers.dart';
+import '../shell/role_switch.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -33,16 +34,18 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(sessionProvider).user;
+    final session = ref.watch(sessionProvider);
+    final user = session.user;
     if (user == null) return const LoadingState();
-    final role = user.role;
+    // The screens are built for the dashboard in use: a home owner on the client dashboard sees the client's.
+    final role = session.role;
 
     return SafeArea(
       bottom: false,
       child: PageBody(
         onRefresh: () => _refresh(ref),
         children: <Widget>[
-          _Hero(user: user),
+          _Hero(user: user, roleLabel: session.inClientView ? 'Client view' : user.role.label),
           if (!user.verified) ...<Widget>[
             const SizedBox(height: 14),
             const InlineMessage(
@@ -51,9 +54,10 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
           const _SecurityGlance(),
-          if (role.can(Capability.applyAsHomeOwner)) const _BecomeHomeOwnerCard(),
-          if (role.can(Capability.viewHomeOwnerApplication)) const _HomeOwnerStatusCard(),
-          if (role.can(Capability.applyAsTechnician)) const _BecomeTechnicianCard(),
+          // Applications belong to the account's own role, not to the dashboard being viewed.
+          if (user.role.can(Capability.applyAsHomeOwner)) const _BecomeHomeOwnerCard(),
+          if (user.role.can(Capability.viewHomeOwnerApplication)) const _HomeOwnerStatusCard(),
+          if (user.role.can(Capability.applyAsTechnician)) const _BecomeTechnicianCard(),
           if (role.can(Capability.workAsTechnician)) const _TechnicianWorkCard(),
           if (role.can(Capability.reviewApplications)) const _StaffGlance(),
           const SectionHeader('Your workspace'),
@@ -67,9 +71,10 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.user});
+  const _Hero({required this.user, required this.roleLabel});
 
   final UserModel user;
+  final String roleLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +99,7 @@ class _Hero extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 6,
                   children: <Widget>[
-                    StatusPill(user.role.label, color: Brand.gold, icon: Icons.badge_outlined),
+                    StatusPill(roleLabel, color: Brand.gold, icon: Icons.badge_outlined),
                     if (user.verified) const StatusPill('Verified', color: Color(0xFF5FD39A), icon: Icons.verified_rounded),
                   ],
                 ),
@@ -399,6 +404,7 @@ class _Workspace extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final developerPortal = ref.watch(developerPortalProvider);
     final items = <Widget>[
+      if (canSwitchDashboard(ref)) const RoleSwitchTile(),
       MenuTile(
         icon: Icons.dashboard_outlined,
         title: role.overviewTitle,

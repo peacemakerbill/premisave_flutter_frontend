@@ -120,7 +120,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen<SessionState>(sessionProvider, (previous, next) {
     final changedStatus = previous?.status != next.status;
-    final changedRole = previous?.user?.role != next.user?.role;
+    final changedRole = previous?.user?.role != next.user?.role || previous?.role != next.role;
     if (changedStatus || changedRole) refresh.value++;
   });
   // Switching the developer portal off or on changes which pages may be opened.

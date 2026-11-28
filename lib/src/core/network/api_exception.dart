@@ -114,9 +114,22 @@ class ApiException implements Exception {
       if (message != null) debugPrint('Server error $status: $message');
       message = _fallbackFor(status);
     }
+    // Some services hand back the text of an exception, with class names and a chain of causes. That is for the log, so the
+    // person gets a plain sentence for the status instead, and the full text stays in the debug console.
+    if (message != null && _looksTechnical(message)) {
+      debugPrint('Server message ${status ?? ''}: $message');
+      message = _fallbackFor(status);
+    }
     message ??= _fallbackFor(status);
     return ApiException(message, statusCode: status, fieldErrors: fields, code: code, next: next);
   }
+
+  static final RegExp _technical = RegExp(
+    r'(Exception\b|org\.springframework|com\.fasterxml|com\.mongodb|java\.(lang|time|util|io)|Could not write JSON|nested exception|through reference chain|\n\s+at )',
+  );
+
+  /// Text meant for a log: the name of an exception, a package, or a message too long for a person to read.
+  static bool _looksTechnical(String s) => s.length > 220 || _technical.hasMatch(s);
 
   static String _fallbackFor(int? status) {
     switch (status) {

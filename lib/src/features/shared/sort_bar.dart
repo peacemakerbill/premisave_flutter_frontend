@@ -159,15 +159,76 @@ List<Json> sortItems(List<Json> items, SortOption? option, bool descending) {
   return sorted;
 }
 
-/// Whether [item] has [query] in any of its plain values. Used by the search box above a list.
-bool itemMatches(Json item, String query) {
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return true;
-  for (final v in item.values) {
-    if (v == null || v is Map || v is List) continue;
-    if ('$v'.toLowerCase().contains(q)) return true;
+final RegExp _dateStart = RegExp(r'^\d{4}-\d{2}-\d{2}');
+final RegExp _separators = RegExp(r'[\s\-_+.,:/]');
+
+/// Everything a record can be found by, in lower case: every plain value in it, nested ones too, dates also the way they are
+/// shown ("28 Nov 2026"), codes also as words ("MPESA_C2B" as "mpesa c2b"), and [extra], which a list adds for what the
+/// record only points at, such as the name and email of the person behind a user id.
+String searchTextOf(Json item, {String extra = ''}) {
+  final out = StringBuffer();
+  void walk(Object? v, int depth) {
+    if (v == null || depth > 4) return;
+    if (v is Map) {
+      for (final e in v.values) {
+        walk(e, depth + 1);
+      }
+      return;
+    }
+    if (v is List) {
+      for (final e in v.take(40)) {
+        walk(e, depth + 1);
+      }
+      return;
+    }
+    final s = '$v';
+    if (s.isEmpty) return;
+    out
+      ..write(s)
+      ..write(' ');
+    if (v is String) {
+      if (s.length >= 10 && _dateStart.hasMatch(s)) {
+        final shown = displayValue(s);
+        if (shown != s) {
+          out
+            ..write(shown)
+            ..write(' ');
+        }
+      }
+      if (s.contains('_')) {
+        out
+          ..write(s.replaceAll('_', ' '))
+          ..write(' ');
+      }
+    }
   }
-  return false;
+
+  walk(item, 0);
+  if (extra.isNotEmpty) out.write(extra);
+  return out.toString().toLowerCase();
+}
+
+/// Whether the record found by [text] (from [searchTextOf]) has every word of [query]. The words may be in any order and in
+/// different fields, "kes 100 mpesa" finds an M-Pesa line of 100 shillings. A phone number matches whether or not it was typed
+/// with spaces, a plus or dashes.
+bool textMatches(String text, String query) {
+  final words = query.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return true;
+  String? compact;
+  for (final w in words) {
+    if (text.contains(w)) continue;
+    final c = w.replaceAll(_separators, '');
+    if (c.isEmpty) continue;
+    compact ??= text.replaceAll(_separators, '');
+    if (!compact.contains(c)) return false;
+  }
+  return true;
+}
+
+/// Whether [item] matches [query] anywhere in it. Used by the search box above a list.
+bool itemMatches(Json item, String query, {String extra = ''}) {
+  if (query.trim().isEmpty) return true;
+  return textMatches(searchTextOf(item, extra: extra), query);
 }
 
 /// A search box and a sort menu above a list. The menu offers every sort in both directions, such as "Created: newest

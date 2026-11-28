@@ -15,6 +15,7 @@ import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/sort_bar.dart';
 import 'callbacks_view.dart';
+import 'flow_card.dart';
 import 'merchant_review.dart';
 import 'operation_result.dart';
 
@@ -153,20 +154,6 @@ const Map<String, String> _providers = <String, String>{
   'NOWPAYMENTS': 'Crypto',
 };
 
-RowView _flowRow(IconData icon) => RowView(
-      icon: icon,
-      leading: (context, m) => walletRowLeading(context, m, icon),
-      header: walletRowHeader,
-      title: (m) {
-        final what = sentence(pick(m, <String>['provider', 'type', 'service', 'direction'], 'Record'));
-        final who = pick(m, <String>['userName', 'userId', 'senderUserId', 'description']);
-        return who.isEmpty ? what : '$what, $who';
-      },
-      subtitle: (m) => displayValue(m['createdAt'] ?? m['timestamp']),
-      status: (m) => pick(m, <String>['status']),
-      trailing: _money,
-    );
-
 // ------------------------------------------------------------------ wallets
 
 class AdminWalletsTab extends ConsumerStatefulWidget {
@@ -270,7 +257,7 @@ class _AdminWalletsTabState extends ConsumerState<AdminWalletsTab> {
           page: (m) => ResourceSection(
             load: () => repo.adminTransactions(userId: uid(m)),
             emptyTitle: 'No transactions',
-            row: _flowRow(Icons.swap_horiz_rounded),
+            row: flowRow(Icons.swap_horiz_rounded, 'Transaction'),
           ),
         ),
         ItemAction(
@@ -280,7 +267,7 @@ class _AdminWalletsTabState extends ConsumerState<AdminWalletsTab> {
           page: (m) => ResourceSection(
             load: () => repo.adminAdjustments(userId: uid(m)),
             emptyTitle: 'No adjustments',
-            row: _flowRow(Icons.tune_rounded),
+            row: flowRow(Icons.tune_rounded, 'Adjustment'),
           ),
         ),
         ItemAction(
@@ -290,7 +277,7 @@ class _AdminWalletsTabState extends ConsumerState<AdminWalletsTab> {
           page: (m) => ResourceSection(
             load: () => repo.financeLedger(userId: uid(m)),
             emptyTitle: 'No ledger entries',
-            row: _flowRow(Icons.menu_book_outlined),
+            row: flowRow(Icons.menu_book_outlined, 'Ledger entry'),
           ),
         ),
       ],
@@ -321,7 +308,7 @@ class AdminTransactionsTab extends ConsumerWidget {
       ],
       load: (f) => repo.adminTransactions(userId: f['userId'] as String?, type: f['type'] as String?, status: f['status'] as String?),
       detail: (m) => repo.adminTransaction(pick(m, <String>['id', 'transactionId'])),
-      row: _flowRow(Icons.swap_horiz_rounded),
+      row: flowRow(Icons.swap_horiz_rounded, 'Transaction'),
     );
   }
 }
@@ -339,7 +326,7 @@ class AdminDepositsTab extends ConsumerWidget {
         FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
       ],
       load: (f) => repo.financeDeposits(userId: f['userId'] as String?, status: f['status'] as String?, provider: f['provider'] as String?),
-      row: _flowRow(Icons.south_west_rounded),
+      row: flowRow(Icons.south_west_rounded, 'Deposit'),
     );
   }
 }
@@ -357,7 +344,7 @@ class AdminWithdrawalsTab extends ConsumerWidget {
         FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
       ],
       load: (f) => repo.financeDisbursements(userId: f['userId'] as String?, status: f['status'] as String?, provider: f['provider'] as String?),
-      row: _flowRow(Icons.north_east_rounded),
+      row: flowRow(Icons.north_east_rounded, 'Withdrawal'),
     );
   }
 }
@@ -368,7 +355,7 @@ class AdminPaymentsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(walletRepositoryProvider);
-    return _Filtered(filters: const <FieldSpec>[], load: (_) => repo.financePayments(), row: _flowRow(Icons.payments_outlined));
+    return _Filtered(filters: const <FieldSpec>[], load: (_) => repo.financePayments(), row: flowRow(Icons.payments_outlined, 'Payment'));
   }
 }
 
@@ -378,7 +365,7 @@ class AdminTransfersTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(walletRepositoryProvider);
-    return _Filtered(filters: const <FieldSpec>[], load: (_) => repo.financeTransfers(), row: _flowRow(Icons.compare_arrows_rounded));
+    return _Filtered(filters: const <FieldSpec>[], load: (_) => repo.financeTransfers(), row: flowRow(Icons.compare_arrows_rounded, 'Transfer'));
   }
 }
 
@@ -391,7 +378,7 @@ class AdminLedgerTab extends ConsumerWidget {
     return _Filtered(
       filters: <FieldSpec>[_userFilter(ref.read(profileRepositoryProvider)), const FieldSpec('type', 'Kind')],
       load: (f) => repo.financeLedger(userId: f['userId'] as String?, type: f['type'] as String?),
-      row: _flowRow(Icons.menu_book_outlined),
+      row: flowRow(Icons.menu_book_outlined, 'Ledger entry'),
     );
   }
 }
@@ -405,7 +392,7 @@ class AdminAdjustmentsTab extends ConsumerWidget {
     return _Filtered(
       filters: <FieldSpec>[_userFilter(ref.read(profileRepositoryProvider))],
       load: (f) => repo.adminAdjustments(userId: f['userId'] as String?),
-      row: _flowRow(Icons.tune_rounded),
+      row: flowRow(Icons.tune_rounded, 'Adjustment'),
     );
   }
 }
