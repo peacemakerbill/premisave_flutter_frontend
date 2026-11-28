@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
+import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/widgets/widgets.dart';
@@ -10,6 +11,7 @@ import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
+import 'mobile_money_networks.dart';
 
 /// Where money comes from and goes to: one tab for each payment provider the wallet works with.
 class LinkedAccountsTab extends StatelessWidget {
@@ -744,6 +746,12 @@ class _CopyLine extends StatelessWidget {
 
 // ---------------------------------------------------------------- Flutterwave
 
+String _networkName(Json account) {
+  final code = pick(account, <String>['network']);
+  final n = findMobileMoneyNetwork(code, pick(account, <String>['phone']));
+  return n == null ? code : '${n.name}, ${n.countryName}';
+}
+
 class _FlutterwaveView extends ConsumerWidget {
   const _FlutterwaveView();
 
@@ -752,22 +760,55 @@ class _FlutterwaveView extends ConsumerWidget {
     final repo = ref.read(walletRepositoryProvider);
 
     Future<void> link(VoidCallback reload, Json current) async {
+      final savedCode = pick(current, <String>['network']);
+      final savedPhone = pick(current, <String>['phone']);
+      final known = findMobileMoneyNetwork(savedCode, savedPhone);
       final saved = await showResourceForm(
         context,
         title: 'Flutterwave mobile money',
-        subtitle: 'The network and number Flutterwave should use for your deposits and withdrawals.',
-        fields: const <FieldSpec>[
-          FieldSpec('network', 'Mobile network', required: true, hint: 'The mobile money network'),
-          FieldSpec('phone', 'Phone number', kind: FieldKind.phone, required: true),
-          FieldSpec('customerId', 'Flutterwave customer id', helper: 'Only if Flutterwave gave you one.'),
+        subtitle: 'Choose your network, then the number registered with it.',
+        fields: <FieldSpec>[
+          FieldSpec(
+            'network',
+            'Mobile money network',
+            kind: FieldKind.picker,
+            helper: 'Type the network or the country to find it, for example MTN or Ghana.',
+            loader: () async => <PickOption>[
+              for (final n in mobileMoneyNetworks) PickOption(n.value, n.label, description: n.description, initials: n.countryCode),
+            ],
+          ),
+          const FieldSpec(
+            'otherNetwork',
+            'Network not in the list?',
+            hint: 'The code Flutterwave uses',
+            helper: 'Leave this empty if you chose a network above.',
+          ),
+          const FieldSpec('phone', 'Phone number', kind: FieldKind.phone, required: true, helper: 'The number registered with this network. The country code is added for you.'),
+          const FieldSpec('customerId', 'Flutterwave customer id', helper: 'Only if Flutterwave gave you one.'),
         ],
         initial: <String, dynamic>{
-          'network': pick(current, <String>['network']),
-          'phone': pick(current, <String>['phone']),
+          'network': known?.value ?? '',
+          'otherNetwork': known == null ? savedCode : '',
+          'phone': savedPhone,
           'customerId': pick(current, <String>['customerId']),
         },
         submitLabel: 'Save',
-        onSubmit: (b) => repo.flutterwaveLinkConfirm(b),
+        onSubmit: (b) {
+          final chosen = '${b['network'] ?? ''}';
+          final other = '${b['otherNetwork'] ?? ''}'.trim();
+          MobileMoneyNetwork? network;
+          for (final n in mobileMoneyNetworks) {
+            if (n.value == chosen) network = n;
+          }
+          if (network == null && other.isEmpty) {
+            throw ApiException('Choose your mobile money network, or type its code if it is not listed.');
+          }
+          return repo.flutterwaveLinkConfirm(<String, dynamic>{
+            'network': other.isNotEmpty ? other : network!.code,
+            'phone': mobileMoneyNumber('${b['phone'] ?? ''}', other.isNotEmpty ? '' : network!.dial),
+            'customerId': b['customerId'],
+          });
+        },
       );
       if (!saved) return;
       ref.invalidate(walletProvider);
@@ -788,7 +829,7 @@ class _FlutterwaveView extends ConsumerWidget {
             good: linked,
             children: <Widget>[
               if (linked) ...<Widget>[
-                _InfoRow('Network', pick(account, <String>['network'])),
+                _InfoRow('Network', _networkName(account)),
                 _InfoRow('Phone', pick(account, <String>['phone'])),
                 if (pick(account, <String>['customerId']).isNotEmpty) _InfoRow('Customer id', pick(account, <String>['customerId'])),
               ],

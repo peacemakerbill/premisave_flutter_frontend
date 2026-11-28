@@ -378,7 +378,7 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
     final remote = widget.remote != null;
     final items = remote
         ? _found
-        : widget.options.where((o) => _q.isEmpty || o.label.toLowerCase().contains(_q.toLowerCase())).toList();
+        : widget.options.where((o) => _q.isEmpty || o.label.toLowerCase().contains(_q.toLowerCase()) || (o.description ?? '').toLowerCase().contains(_q.toLowerCase())).toList();
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
       child: Padding(
