@@ -234,7 +234,7 @@ class _StatementTabState extends ConsumerState<StatementTab> {
   Widget _chips<T>({required List<(T, String)> values, required T selected, required ValueChanged<T> onPick}) {
     return SizedBox(
       height: 38,
-      child: ListView.separated(
+      child: ScrollRail(child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: values.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -252,7 +252,7 @@ class _StatementTabState extends ConsumerState<StatementTab> {
             onSelected: _loading && !on ? null : (_) => onPick(v.$1),
           );
         },
-      ),
+      )),
     );
   }
 }

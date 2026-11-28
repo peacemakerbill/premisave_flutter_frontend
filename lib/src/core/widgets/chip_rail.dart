@@ -127,3 +127,71 @@ class _Arrow extends StatelessWidget {
     );
   }
 }
+
+/// Wraps any sideways scrolling list so it can be reached on every device: the list still drags and swipes, and two
+/// arrow buttons appear on the side where more is hidden and move it by most of a screen. Nothing about the list
+/// changes, so a row built with a ListView or a SingleChildScrollView only needs this around it.
+class ScrollRail extends StatefulWidget {
+  const ScrollRail({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ScrollRail> createState() => _ScrollRailState();
+}
+
+class _ScrollRailState extends State<ScrollRail> {
+  ScrollPosition? _position;
+  bool _canGoLeft = false;
+  bool _canGoRight = false;
+
+  void _look(ScrollMetrics metrics, BuildContext? scrollContext) {
+    if (metrics.axis != Axis.horizontal) return;
+    if (scrollContext != null) _position = Scrollable.maybeOf(scrollContext)?.position;
+    final left = metrics.pixels > 2;
+    final right = metrics.pixels < metrics.maxScrollExtent - 2;
+    if (left == _canGoLeft && right == _canGoRight) return;
+    // These arrive while the list is laid out, so the arrows change after the frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _canGoLeft = left;
+        _canGoRight = right;
+      });
+    });
+  }
+
+  void _scrollBy(double direction) {
+    final position = _position;
+    if (position == null || !position.hasPixels) return;
+    final step = (position.viewportDimension * 0.7).clamp(120.0, 600.0);
+    final target = (position.pixels + direction * step).clamp(0.0, position.maxScrollExtent);
+    position.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) {
+            _look(n.metrics, n.context);
+            return false;
+          },
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n.depth == 0) _look(n.metrics, n.context);
+              return false;
+            },
+            child: widget.child,
+          ),
+        ),
+        if (_canGoLeft)
+          Positioned(left: 0, top: 0, bottom: 0, child: _Arrow(icon: Icons.chevron_left_rounded, label: 'Scroll left', onTap: () => _scrollBy(-1))),
+        if (_canGoRight)
+          Positioned(right: 0, top: 0, bottom: 0, child: _Arrow(icon: Icons.chevron_right_rounded, label: 'Scroll right', onTap: () => _scrollBy(1))),
+      ],
+    );
+  }
+}

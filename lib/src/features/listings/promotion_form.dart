@@ -214,7 +214,7 @@ class _PromotionFormState extends ConsumerState<PromotionForm> {
           const SizedBox(height: 8),
           SizedBox(
             height: 82,
-            child: ListView.separated(
+            child: ScrollRail(child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: photos.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -223,7 +223,7 @@ class _PromotionFormState extends ConsumerState<PromotionForm> {
                 selected: photos[i] == _image,
                 onTap: () => setState(() => _image = photos[i]),
               ),
-            ),
+            )),
           ),
           const SizedBox(height: 16),
         ],

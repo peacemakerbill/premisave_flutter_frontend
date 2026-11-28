@@ -164,7 +164,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
@@ -179,7 +179,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
                 onPressed: _kind == _Kind.all ? null : _filter,
               ),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(

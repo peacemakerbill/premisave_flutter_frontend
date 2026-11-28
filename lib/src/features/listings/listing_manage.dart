@@ -122,7 +122,7 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
@@ -136,7 +136,7 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
                   child: ChoiceChip(label: Text(e.value), selected: _status == e.key, onSelected: (_) => setState(() => _status = e.key)),
                 ),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(

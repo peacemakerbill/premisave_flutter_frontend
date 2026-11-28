@@ -443,7 +443,7 @@ class _ReconciliationTabState extends ConsumerState<ReconciliationTab> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
@@ -453,7 +453,7 @@ class _ReconciliationTabState extends ConsumerState<ReconciliationTab> {
               ),
               ChoiceChip(label: const Text('Failed, last 30 days'), selected: _failed, onSelected: (_) => setState(() => _failed = true)),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(

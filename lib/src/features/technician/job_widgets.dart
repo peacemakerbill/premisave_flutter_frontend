@@ -11,6 +11,7 @@ import '../../data/models/technician_models.dart';
 import '../../state/call_controller.dart';
 import '../../state/messenger_controller.dart';
 import '../../state/technician_providers.dart';
+import 'job_filter_bar.dart';
 import 'technician_widgets.dart';
 
 /// Everything that shows jobs has to refresh after a change, so one call does all of it.
@@ -223,22 +224,10 @@ class _JobsListState extends ConsumerState<JobsList> {
               await ref.read(technicianJobsProvider(widget.as).future).then<Object?>((v) => v, onError: (_) => null);
             },
             children: <Widget>[
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: <Widget>[
-                    for (final f in _filters)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(f.$1 == 'all' ? f.$2 : '${f.$2} (${count(f.$1)})'),
-                          selected: _filter == f.$1,
-                          onSelected: (_) => setState(() => _filter = f.$1),
-                        ),
-                      ),
-                  ],
-                ),
+              JobFilterBar(
+                selected: _filter,
+                onChanged: (v) => setState(() => _filter = v),
+                options: <JobFilterOption>[for (final f in _filters) JobFilterOption(f.$1, f.$2, count(f.$1))],
               ),
               const SizedBox(height: 14),
               if (shown.isEmpty)

@@ -281,7 +281,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 40,
-                      child: ListView(
+                      child: ScrollRail(child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: <Widget>[
                           for (final f in _statusFilters)
@@ -298,7 +298,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                               ),
                             ),
                         ],
-                      ),
+                      )),
                     ),
                     const SizedBox(height: 8),
                     Row(

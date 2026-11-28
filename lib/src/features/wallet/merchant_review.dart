@@ -57,7 +57,7 @@ class _MerchantReviewTabState extends ConsumerState<MerchantReviewTab> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
@@ -67,7 +67,7 @@ class _MerchantReviewTabState extends ConsumerState<MerchantReviewTab> {
                   child: ChoiceChip(label: Text(f.$2), selected: _status == f.$1, onSelected: (_) => setState(() => _status = f.$1)),
                 ),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(

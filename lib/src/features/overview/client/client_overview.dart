@@ -225,12 +225,12 @@ class _Featured extends StatelessWidget {
     }
     return SizedBox(
       height: 272,
-      child: ListView.separated(
+      child: ScrollRail(child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: listings.length,
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (context, i) => SizedBox(width: 250, child: _FeaturedCard(listing: listings[i])),
-      ),
+      )),
     );
   }
 }

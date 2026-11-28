@@ -65,7 +65,7 @@ class _DownloadedFilesScreenState extends ConsumerState<DownloadedFilesScreen> {
               children: <Widget>[
                 SizedBox(
                   height: 52,
-                  child: ListView(
+                  child: ScrollRail(child: ListView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     children: <Widget>[
@@ -79,7 +79,7 @@ class _DownloadedFilesScreenState extends ConsumerState<DownloadedFilesScreen> {
                           child: ChoiceChip(label: Text(c.label), selected: _only == c, onSelected: (_) => setState(() => _only = c)),
                         ),
                     ],
-                  ),
+                  )),
                 ),
                 Expanded(
                   child: shown.isEmpty

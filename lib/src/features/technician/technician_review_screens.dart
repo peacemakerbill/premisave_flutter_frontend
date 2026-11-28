@@ -141,7 +141,7 @@ class _QueueState extends ConsumerState<TechnicianReviewQueue> {
           const SizedBox(height: 10),
           SizedBox(
             height: 44,
-            child: ListView(
+            child: ScrollRail(child: ListView(
               scrollDirection: Axis.horizontal,
               children: <Widget>[
                 for (final f in _filters) Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(f.$2), selected: _filter == f.$1, onSelected: (_) => _choose(f.$1))),
@@ -155,7 +155,7 @@ class _QueueState extends ConsumerState<TechnicianReviewQueue> {
                   child: Padding(padding: const EdgeInsets.all(10), child: Row(children: <Widget>[const Icon(Icons.sort_rounded, size: 19), const SizedBox(width: 6), Text(_sorts.firstWhere((s) => s.$1 == _sort).$2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))])),
                 ),
               ],
-            ),
+            )),
           ),
           const SizedBox(height: 10),
           if (_loading)

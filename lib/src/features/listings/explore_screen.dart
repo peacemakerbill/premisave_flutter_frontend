@@ -72,7 +72,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         const SizedBox(height: 12),
         SizedBox(
           height: 40,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             children: <Widget>[
               for (final (value, label) in _categories)
@@ -85,7 +85,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
         const SizedBox(height: 16),
         results.when(

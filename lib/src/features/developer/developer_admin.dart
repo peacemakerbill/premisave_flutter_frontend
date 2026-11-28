@@ -100,7 +100,7 @@ class _DevelopersState extends ConsumerState<_Developers> {
         ),
         SizedBox(
           height: 48,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             children: <Widget>[
@@ -110,7 +110,7 @@ class _DevelopersState extends ConsumerState<_Developers> {
                   child: ChoiceChip(label: Text(e.value), selected: _status == e.key, onSelected: (_) => setState(() => _status = e.key)),
                 ),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(
@@ -351,7 +351,7 @@ class _AllAppsState extends ConsumerState<_AllApps> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
@@ -360,7 +360,7 @@ class _AllAppsState extends ConsumerState<_AllApps> {
               for (final e in const <String?, String>{null: 'Any status', 'ACTIVE': 'Active', 'SUSPENDED': 'Suspended'}.entries)
                 Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(e.value), selected: _status == e.key, onSelected: (_) => setState(() => _status = e.key))),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(
@@ -527,14 +527,14 @@ class _AllTransfersState extends ConsumerState<_AllTransfers> {
       children: <Widget>[
         SizedBox(
           height: 52,
-          child: ListView(
+          child: ScrollRail(child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: <Widget>[
               for (final e in const <String?, String>{null: 'All', 'PENDING': 'Pending', 'COMPLETED': 'Completed', 'CANCELLED': 'Cancelled', 'EXPIRED': 'Expired'}.entries)
                 Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(e.value), selected: _status == e.key, onSelected: (_) => setState(() => _status = e.key))),
             ],
-          ),
+          )),
         ),
         Expanded(
           child: ResourceSection(

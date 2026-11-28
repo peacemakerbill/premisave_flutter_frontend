@@ -462,7 +462,7 @@ class _CallbacksTabState extends ConsumerState<CallbacksTab> {
   }
 
   Widget _chips(List<(String?, String)> options, String? value, void Function(String?) pick) {
-    return SingleChildScrollView(
+    return ScrollRail(child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: <Widget>[
@@ -480,7 +480,7 @@ class _CallbacksTabState extends ConsumerState<CallbacksTab> {
             ),
         ],
       ),
-    );
+    ));
   }
 
   @override

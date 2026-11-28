@@ -186,7 +186,7 @@ class _StatusComposerScreenState extends ConsumerState<StatusComposerScreen> {
           ),
           SizedBox(
             height: 52,
-            child: ListView.separated(
+            child: ScrollRail(child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               itemCount: kStatusColors.length,
@@ -203,7 +203,7 @@ class _StatusComposerScreenState extends ConsumerState<StatusComposerScreen> {
                   ),
                 ),
               ),
-            ),
+            )),
           ),
           const SizedBox(height: 6),
         ],

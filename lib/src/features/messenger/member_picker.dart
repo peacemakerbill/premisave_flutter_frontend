@@ -133,7 +133,7 @@ class _MemberPickerState extends ConsumerState<MemberPicker> {
         if (widget.multi && chosen.isNotEmpty)
           SizedBox(
             height: 82,
-            child: ListView.separated(
+            child: ScrollRail(child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: chosen.length,
@@ -162,7 +162,7 @@ class _MemberPickerState extends ConsumerState<MemberPicker> {
                   ),
                 );
               },
-            ),
+            )),
           ),
         Expanded(child: _body(context)),
       ],

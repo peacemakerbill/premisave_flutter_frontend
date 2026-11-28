@@ -126,7 +126,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
-                SingleChildScrollView(
+                ScrollRail(child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: <Widget>[
@@ -141,9 +141,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         ),
                     ],
                   ),
-                ),
+                )),
                 const SizedBox(height: 8),
-                SingleChildScrollView(
+                ScrollRail(child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: <Widget>[
@@ -166,7 +166,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         ),
                     ],
                   ),
-                ),
+                )),
                 const SizedBox(height: 14),
                 if (items.isEmpty)
                   EmptyState(
