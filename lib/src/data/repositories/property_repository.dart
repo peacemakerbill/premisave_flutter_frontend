@@ -1,6 +1,9 @@
+import 'package:dio/dio.dart';
+
 import '../../core/network/api_client.dart';
 import '../models/json_utils.dart';
 import '../models/property_models.dart';
+import 'messenger_repository.dart' show LocalFile;
 
 /// The property management service. Its answers are plain JSON, not wrapped.
 class PropertyRepository {
@@ -148,6 +151,34 @@ class PropertyRepository {
   Future<Map<String, dynamic>> updateProperty(String id, Map<String, dynamic> changes) => _one(_api.patch('/api/v1/properties/${_id(id)}', body: changes));
 
   Future<void> deleteProperty(String id) => _api.delete('/api/v1/properties/${_id(id)}');
+
+  // ----------------------------------------------------------------- pictures
+
+  /// Adds pictures to a property. Every picture call answers with the whole list of pictures, cover first.
+  Future<List<Map<String, dynamic>>> addPropertyImages(String id, List<LocalFile> files) => _upload('/api/v1/properties/${_id(id)}/images', files);
+
+  Future<List<Map<String, dynamic>>> removePropertyImage(String id, String imageId) async =>
+      mapList(await _api.delete('/api/v1/properties/${_id(id)}/images/${_id(imageId)}'));
+
+  /// Makes a picture the first one, which is the cover.
+  Future<List<Map<String, dynamic>>> makePropertyCover(String id, String imageId) async =>
+      mapList(await _api.put('/api/v1/properties/${_id(id)}/images/${_id(imageId)}/cover'));
+
+  Future<List<Map<String, dynamic>>> addUnitImages(String id, List<LocalFile> files) => _upload('/api/v1/units/${_id(id)}/images', files);
+
+  Future<List<Map<String, dynamic>>> removeUnitImage(String id, String imageId) async =>
+      mapList(await _api.delete('/api/v1/units/${_id(id)}/images/${_id(imageId)}'));
+
+  Future<List<Map<String, dynamic>>> makeUnitCover(String id, String imageId) async =>
+      mapList(await _api.put('/api/v1/units/${_id(id)}/images/${_id(imageId)}/cover'));
+
+  Future<List<Map<String, dynamic>>> _upload(String path, List<LocalFile> files) async {
+    final form = FormData();
+    for (final f in files) {
+      form.files.add(MapEntry<String, MultipartFile>('files', await f.toMultipart()));
+    }
+    return mapList(await _api.upload(path, form));
+  }
 
   // -------------------------------------------------------------------- units
 

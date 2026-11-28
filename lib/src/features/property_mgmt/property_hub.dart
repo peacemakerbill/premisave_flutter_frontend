@@ -14,6 +14,7 @@ import 'owner_property_screen.dart';
 import 'property_leases.dart';
 import 'property_ops.dart';
 import 'property_pickers.dart';
+import 'property_pictures.dart';
 
 const Map<String, String> propertyTypes = <String, String>{
   'APARTMENT': 'Apartment',
@@ -140,8 +141,10 @@ class _PropertiesTabState extends ConsumerState<PropertiesTab> {
         );
         if (mounted) setState(() => _bump++);
       },
+      hidden: pictureKeys,
       row: RowView(
         icon: Icons.apartment_rounded,
+        image: (m) => pick(m, <String>['coverThumbUrl']),
         title: (m) => pick(m, <String>['title'], 'Property'),
         subtitle: (m) => <String>[sentence(pick(m, <String>['propertyType'])), pick(m, <String>['address.city'])].where((e) => e.isNotEmpty).join(' in '),
         trailing: (m) {
@@ -208,6 +211,14 @@ class _PropertyDetailPageState extends ConsumerState<PropertyDetailPage> {
                 ResourceView(
                   refreshKey: _bump,
                   load: () => repo.property(id),
+                  hidden: pictureKeys,
+                  summary: (data) => PictureGallery(
+                    images: data['images'] is List ? data['images'] as List<dynamic> : const <dynamic>[],
+                    title: pick(data, <String>['title'], 'Property'),
+                    add: (files) => repo.addPropertyImages(id, files),
+                    remove: (imageId) => repo.removePropertyImage(id, imageId),
+                    makeCover: (imageId) => repo.makePropertyCover(id, imageId),
+                  ),
                   actions: <ItemAction>[
                     ItemAction(
                       'Edit',
@@ -258,20 +269,28 @@ class UnitsPage extends ConsumerStatefulWidget {
 }
 
 class _UnitsPageState extends ConsumerState<UnitsPage> {
+  int _bump = 0;
+
   @override
   Widget build(BuildContext context) {
     final PropertyRepository repo = ref.read(propertyRepositoryProvider);
     String id(Json m) => pick(m, <String>['id', 'rentalUnitId']);
     return ResourceSection(
+      refreshKey: _bump,
       load: () => repo.unitsRaw(widget.propertyId),
       emptyTitle: 'No units yet',
       emptyMessage: 'Add the apartments, rooms or shops that can be rented.',
       emptyIcon: Icons.meeting_room_outlined,
-      onOpen: (context, item) => Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => SubPage(title: 'Unit ${pick(item, <String>['unitNumber'], '')}'.trim(), body: UnitDetailPage(unitId: id(item)))),
-      ),
+      onOpen: (context, item) async {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => SubPage(title: 'Unit ${pick(item, <String>['unitNumber'], '')}'.trim(), body: UnitDetailPage(unitId: id(item)))),
+        );
+        if (mounted) setState(() => _bump++);
+      },
+      hidden: pictureKeys,
       row: RowView(
         icon: Icons.meeting_room_outlined,
+        image: (m) => pick(m, <String>['coverThumbUrl']),
         title: (m) => 'Unit ${pick(m, <String>['unitNumber'], '-')}',
         subtitle: (m) => pick(m, <String>['floor']).isEmpty ? '' : 'Floor ${pick(m, <String>['floor'])}',
         status: (m) => pick(m, <String>['status']),
@@ -338,6 +357,14 @@ class _UnitDetailPageState extends ConsumerState<UnitDetailPage> {
                 ResourceView(
                   refreshKey: _bump,
                   load: () => repo.unit(id),
+                  hidden: pictureKeys,
+                  summary: (data) => PictureGallery(
+                    images: data['images'] is List ? data['images'] as List<dynamic> : const <dynamic>[],
+                    title: 'Unit ${pick(data, <String>['unitNumber'], '')}'.trim(),
+                    add: (files) => repo.addUnitImages(id, files),
+                    remove: (imageId) => repo.removeUnitImage(id, imageId),
+                    makeCover: (imageId) => repo.makeUnitCover(id, imageId),
+                  ),
                   actions: <ItemAction>[
                     ItemAction(
                       'Edit',
