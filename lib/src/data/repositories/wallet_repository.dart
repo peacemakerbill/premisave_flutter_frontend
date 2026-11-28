@@ -197,6 +197,20 @@ class WalletRepository {
   Future<void> confirmStripeSetupIntent(String setupIntentId) =>
       _api.post('/wallet/stripe/setup-intent/confirm', body: <String, dynamic>{'setupIntentId': setupIntentId});
 
+  /// How cards can be added here: whether this is a sandbox that offers test cards, and which ones.
+  Future<Map<String, dynamic>> cardSetupMode() async => unwrapMap(await _api.get('/wallet/stripe/card-setup/mode'));
+
+  /// Opens Stripe's own card page. The answer holds the address to open and the id to ask about.
+  Future<Map<String, dynamic>> cardSetupCheckout() async => unwrapMap(await _api.post('/wallet/stripe/card-setup/checkout'));
+
+  /// Whether the card page is waiting, saved or expired. When it is saved the answer holds the card's brand and last four.
+  Future<Map<String, dynamic>> cardSetupStatus(String sessionId) async =>
+      unwrapMap(await _api.get('/wallet/stripe/card-setup/checkout/${Uri.encodeComponent(sessionId)}'));
+
+  /// Sandbox only. Saves one of Stripe's test cards, named by its key (visa, mastercard, declined and so on).
+  Future<Map<String, dynamic>> simulateTestCard(String card) async =>
+      unwrapMap(await _api.post('/wallet/stripe/card-setup/simulate', body: <String, dynamic>{'card': card}));
+
   Future<Map<String, dynamic>> stripeConnectAccount() async => unwrapMap(await _api.get('/wallet/stripe/connect/account'));
 
   /// Starts bank linking with Stripe. The answer holds a single use link to open.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -518,10 +520,21 @@ class _PaypalView extends ConsumerWidget {
 // --------------------------------------------------------------------- Stripe
 
 class _StripeData {
-  const _StripeData(this.cards, this.bank);
+  const _StripeData(this.cards, this.bank, this.mode);
 
   final List<Json> cards;
   final Json bank;
+
+  /// How cards can be added here. In a sandbox it lists the test cards that can be saved with one tap.
+  final Json mode;
+
+  bool get simulation => mode['simulationAvailable'] == true;
+
+  List<Json> get testCards {
+    final raw = mode['testCards'];
+    if (raw is! List) return const <Json>[];
+    return <Json>[for (final c in raw) if (c is Map) Map<String, dynamic>.from(c)];
+  }
 }
 
 class _StripeView extends ConsumerWidget {
@@ -533,46 +546,45 @@ class _StripeView extends ConsumerWidget {
     String cardId(Json m) => pick(m, <String>['paymentMethodId', 'id']);
     bool isDefault(Json m) => m['isDefault'] == true || m['default'] == true;
 
-    Future<void> finish(VoidCallback reload, String setupId) async {
-      final saved = await showResourceForm(
-        context,
-        title: 'Save the card',
-        subtitle: 'Once the card form is done, confirm it here so it shows on your wallet.',
-        fields: const <FieldSpec>[FieldSpec('setupIntentId', 'Setup id', required: true)],
-        initial: <String, dynamic>{'setupIntentId': setupId},
-        submitLabel: 'Confirm card',
-        onSubmit: (b) => repo.confirmStripeSetupIntent((b['setupIntentId'] as String).trim()),
-      );
-      if (!saved) return;
-      ref.invalidate(walletProvider);
-      reload();
-      if (context.mounted) showToast(context, 'Card saved');
+    String described(Json card) {
+      final brand = pick(card, <String>['brand'], 'Card');
+      final last4 = pick(card, <String>['last4']);
+      return last4.isEmpty ? brand : '$brand ending $last4';
     }
 
+    // Real entry: the card is typed on Stripe's own page, so its number never touches this app or our servers. The app
+    // opens that page and asks the wallet service, every few seconds, whether Stripe has the card yet.
     Future<void> addCard(VoidCallback reload) async {
       try {
-        final r = await repo.stripeSetupIntent();
+        final r = await repo.cardSetupCheckout();
+        final sessionId = pick(r, <String>['sessionId']);
+        final url = pick(r, <String>['url']);
+        if (sessionId.isEmpty || url.isEmpty) {
+          throw ApiException('Stripe did not give a card page. Please try again.');
+        }
+        await _open(url);
         if (!context.mounted) return;
-        final go = await showDialog<bool>(
+        final saved = await showDialog<Json>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Card setup started'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _CopyLine('Setup id', pick(r, <String>['setupIntentId'])),
-                const SizedBox(height: 12),
-                _CopyLine('Client secret', pick(r, <String>['clientSecret'])),
-              ],
-            ),
-            actions: <Widget>[
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Close')),
-              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
-            ],
-          ),
+          barrierDismissible: false,
+          builder: (_) => _CardPageDialog(check: () => repo.cardSetupStatus(sessionId), reopen: () => _open(url)),
         );
-        if (go == true && context.mounted) await finish(reload, pick(r, <String>['setupIntentId']));
+        if (saved == null || !context.mounted) return;
+        ref.invalidate(walletProvider);
+        reload();
+        showToast(context, '${described(saved)} saved');
+      } catch (e) {
+        if (context.mounted) showApiError(context, e);
+      }
+    }
+
+    // Sandbox only: saves one of Stripe's test cards with no typing, so the whole flow can be tried.
+    Future<void> saveTestCard(VoidCallback reload, Json card) async {
+      try {
+        final saved = await repo.simulateTestCard(pick(card, <String>['key']));
+        ref.invalidate(walletProvider);
+        reload();
+        if (context.mounted) showToast(context, '${described(saved)} saved');
       } catch (e) {
         if (context.mounted) showApiError(context, e);
       }
@@ -591,7 +603,13 @@ class _StripeView extends ConsumerWidget {
       load: () async {
         final cards = await repo.stripeCards();
         final bank = await repo.stripeConnectAccount();
-        return _StripeData(cards, bank);
+        Json mode = const <String, dynamic>{};
+        try {
+          mode = await repo.cardSetupMode();
+        } catch (_) {
+          // An older wallet service has no such answer. Cards can still be added on Stripe's page.
+        }
+        return _StripeData(cards, bank, mode);
       },
       builder: (context, data, reload) {
         final bank = data.bank;
@@ -603,7 +621,9 @@ class _StripeView extends ConsumerWidget {
           _Panel(
             provider: _stripe,
             title: 'Cards',
-            blurb: 'Saved for deposits. The default card is charged first.',
+            blurb: data.simulation
+                ? 'Saved for deposits. The default card is charged first. This is a sandbox, so no real card is charged.'
+                : 'Saved for deposits. The default card is charged first. You type the card on Stripe\'s secure page.',
             status: data.cards.isEmpty ? 'None saved' : '${data.cards.length} saved',
             good: data.cards.isNotEmpty,
             children: <Widget>[
@@ -647,15 +667,34 @@ class _StripeView extends ConsumerWidget {
                 ),
               _Buttons(<Widget>[
                 PButton(label: 'Add a card', icon: Icons.add_card_rounded, small: true, onPressed: () => addCard(reload)),
-                PButton(
-                  label: 'I have a setup id',
-                  kind: PButtonKind.text,
-                  small: true,
-                  onPressed: () => finish(reload, ''),
-                ),
+                PButton(label: 'Refresh', kind: PButtonKind.text, small: true, onPressed: reload),
               ]),
             ],
           ),
+          if (data.simulation)
+            _Panel(
+              provider: _stripe,
+              icon: Icons.science_outlined,
+              title: 'Sandbox test cards',
+              blurb: 'Only shown in the sandbox. One tap saves a Stripe test card as if it had been typed. '
+                  'On Stripe\'s page you can also type 4242 4242 4242 4242 with any future date and any CVC.',
+              status: 'Sandbox',
+              children: <Widget>[
+                for (final c in data.testCards)
+                  _ItemTile(
+                    color: _stripe.color,
+                    icon: Icons.credit_card_rounded,
+                    title: pick(c, <String>['label'], 'Test card'),
+                    subtitle: pick(c, <String>['note']),
+                    trailing: PButton(
+                      label: 'Save',
+                      kind: PButtonKind.outline,
+                      small: true,
+                      onPressed: () => saveTestCard(reload, c),
+                    ),
+                  ),
+              ],
+            ),
           _Panel(
             provider: _stripe,
             icon: Icons.account_balance_rounded,
@@ -712,33 +751,122 @@ class _StripeView extends ConsumerWidget {
   }
 }
 
-/// A label, a value that can be selected, and a button to copy it.
-class _CopyLine extends StatelessWidget {
-  const _CopyLine(this.label, this.value);
+/// Waits while the person types the card on Stripe's page. It asks the wallet service every few seconds whether Stripe has
+/// the card, and closes with the saved card once it does. It never says a card is saved on its own.
+class _CardPageDialog extends StatefulWidget {
+  const _CardPageDialog({required this.check, required this.reopen});
 
-  final String label;
-  final String value;
+  final Future<Json> Function() check;
+  final Future<void> Function() reopen;
+
+  @override
+  State<_CardPageDialog> createState() => _CardPageDialogState();
+}
+
+class _CardPageDialogState extends State<_CardPageDialog> {
+  Timer? _timer;
+  bool _busy = false;
+  bool _expired = false;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _poll() async {
+    if (_busy || !mounted) return;
+    setState(() {
+      _busy = true;
+    });
+    try {
+      final r = await widget.check();
+      if (!mounted) return;
+      final status = pick(r, <String>['status']);
+      if (status == 'saved') {
+        _timer?.cancel();
+        Navigator.of(context).pop(r);
+        return;
+      }
+      if (status == 'expired') _timer?.cancel();
+      setState(() {
+        _busy = false;
+        _expired = status == 'expired';
+        _problem = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _timer?.cancel();
+      setState(() {
+        _busy = false;
+        _problem = ApiException.from(e).message;
+      });
+    }
+  }
+
+  void _again() {
+    _timer?.cancel();
+    setState(() {
+      _problem = null;
+    });
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
+    _poll();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        Row(
+    final waiting = !_expired && _problem == null;
+    return AlertDialog(
+      title: const Text('Add your card on Stripe'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Expanded(child: SelectableText(value, style: const TextStyle(fontSize: 13))),
-            IconButton(
-              tooltip: 'Copy',
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: value));
-                if (context.mounted) showToast(context, 'Copied');
-              },
+            Text(
+              'Stripe\'s card page opened in your browser. Type your card there. Your card number goes to Stripe only, never to this app.',
+              style: TextStyle(color: context.mutedColor, height: 1.4),
             ),
+            const SizedBox(height: 16),
+            if (waiting)
+              Row(
+                children: <Widget>[
+                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Waiting for you to finish. This closes by itself once the card is saved.')),
+                ],
+              ),
+            if (_expired)
+              const InlineMessage('That card page has expired. Close this and choose Add a card again.', kind: MessageKind.warning),
+            if (_problem != null) InlineMessage(_problem!, kind: MessageKind.error),
           ],
         ),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(_expired ? 'Close' : 'Cancel')),
+        if (!_expired)
+          TextButton(onPressed: () => widget.reopen(), child: const Text('Open the page again')),
+        if (!_expired)
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () {
+                    if (_problem == null) {
+                      _poll();
+                    } else {
+                      _again();
+                    }
+                  },
+            child: Text(_problem == null ? 'I have finished' : 'Try again'),
+          ),
       ],
     );
   }
