@@ -65,7 +65,6 @@ class _AvailabilityCardState extends ConsumerState<AvailabilityCard> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(myTechnicianProvider);
-    final pal = context.pal;
     return PCard(
       child: AsyncBody<MyTechnician>(
         value: me,
@@ -73,72 +72,234 @@ class _AvailabilityCardState extends ConsumerState<AvailabilityCard> {
         loading: const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
         builder: (m) {
           final current = m.profile.availability;
+          final option = _options.firstWhere((o) => o.$1 == current, orElse: () => _options.last);
+          final tone = availabilityColor(context, option.$1);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Expanded(child: Text('Your status', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                  if (_busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text('Customers see who is ready and nearest first.', style: TextStyle(fontSize: 13, color: context.mutedColor)),
-              const SizedBox(height: 14),
-              Row(
-                children: <Widget>[
-                  for (final o in _options)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: _busy || current == o.$1 ? null : () => _set(o.$1, m.profile.availabilityNote),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                            decoration: BoxDecoration(
-                              color: current == o.$1 ? availabilityColor(context, o.$1).op(0.14) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: current == o.$1 ? availabilityColor(context, o.$1) : context.borderColor, width: current == o.$1 ? 1.6 : 1),
-                            ),
-                            child: Column(
-                              children: <Widget>[
-                                Icon(o.$4, color: current == o.$1 ? availabilityColor(context, o.$1) : context.mutedColor),
-                                const SizedBox(height: 4),
-                                Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
-                              ],
-                            ),
-                          ),
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(color: tone.op(0.14), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(option.$4, size: 20, color: tone),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text('Your status', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.2)),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${option.$2}. ${option.$3}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, height: 1.3, color: context.mutedColor),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
+                  if (_busy) const Padding(padding: EdgeInsets.only(left: 8), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2))),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(_options.firstWhere((o) => o.$1 == current, orElse: () => _options.last).$3, style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
-              Row(
-                children: <Widget>[
-                  Expanded(child: Text(m.profile.availabilityNote == null ? 'No note' : 'Note: ${m.profile.availabilityNote}', style: TextStyle(fontSize: 13, color: context.mutedColor), overflow: TextOverflow.ellipsis)),
-                  TextButton(onPressed: _busy ? null : () => _note(m), child: Text(m.profile.availabilityNote == null ? 'Add note' : 'Change')),
-                ],
+              const SizedBox(height: 16),
+              _StatusSelector(
+                options: _options,
+                current: current,
+                enabled: !_busy,
+                onPick: (value) => _set(value, m.profile.availabilityNote),
               ),
-              const Divider(height: 22),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: m.sharingLocation,
-                onChanged: _busy ? null : _share,
-                title: const Text('Share where I am now', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text(
-                  m.sharingLocation
-                      ? 'Customers see how close you are. Shared ${timeAgo(m.lastLocationAt)}. It switches off by itself after 3 hours.'
-                      : 'Without this, customers use your base address to see how far you are.',
-                  style: TextStyle(fontSize: 12.5, height: 1.35, color: context.mutedColor),
-                ),
-                secondary: Icon(m.sharingLocation ? Icons.my_location_rounded : Icons.location_searching_rounded, color: m.sharingLocation ? pal.good : context.mutedColor),
+              const SizedBox(height: 12),
+              _NoteRow(note: m.profile.availabilityNote, enabled: !_busy, onTap: () => _note(m)),
+              const SizedBox(height: 10),
+              _ShareRow(
+                on: m.sharingLocation,
+                enabled: !_busy,
+                subtitle: m.sharingLocation
+                    ? 'Customers see how close you are. Shared ${timeAgo(m.lastLocationAt)}. It switches off by itself after 3 hours.'
+                    : 'Without this, customers use your base address to see how far you are.',
+                onChanged: _share,
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// One rounded track holding the three choices. The chosen one is lifted and tinted in its own colour, so the state reads
+/// at a glance, and the labels shrink instead of wrapping when the screen is narrow.
+class _StatusSelector extends StatelessWidget {
+  const _StatusSelector({required this.options, required this.current, required this.enabled, required this.onPick});
+
+  final List<(String, String, String, IconData)> options;
+  final String current;
+  final bool enabled;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.pal.field,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.borderColor.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (final o in options)
+            Expanded(
+              child: _StatusSegment(
+                label: o.$2,
+                icon: o.$4,
+                selected: current == o.$1,
+                tone: availabilityColor(context, o.$1),
+                onTap: !enabled || current == o.$1 ? null : () => onPick(o.$1),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusSegment extends StatelessWidget {
+  const _StatusSegment({required this.label, required this.icon, required this.selected, required this.tone, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color tone;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? tone : context.mutedColor;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? context.surfaceColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? tone.op(0.55) : Colors.transparent, width: 1.4),
+          boxShadow: selected ? <BoxShadow>[BoxShadow(color: tone.op(0.18), blurRadius: 10, offset: const Offset(0, 3))] : const <BoxShadow>[],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(icon, size: 18, color: fg),
+                      const SizedBox(width: 6),
+                      Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5, color: selected ? context.pal.ink : fg)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({required this.note, required this.enabled, required this.onTap});
+
+  final String? note;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = note != null && note!.trim().isNotEmpty;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.sticky_note_2_outlined, size: 18, color: context.mutedColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  has ? note! : 'Add a note for customers',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, height: 1.3, color: has ? context.pal.ink : context.mutedColor),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(has ? 'Change' : 'Add', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.pal.accent)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShareRow extends StatelessWidget {
+  const _ShareRow({required this.on, required this.enabled, required this.subtitle, required this.onChanged});
+
+  final bool on;
+  final bool enabled;
+  final String subtitle;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final tone = on ? pal.good : context.mutedColor;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: on ? pal.good.op(0.08) : pal.field,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: on ? pal.good.op(0.4) : context.borderColor.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: tone.op(0.14), shape: BoxShape.circle),
+            child: Icon(on ? Icons.my_location_rounded : Icons.location_searching_rounded, size: 20, color: tone),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Share where I am now', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, height: 1.2)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(fontSize: 12.5, height: 1.35, color: context.mutedColor)),
+              ],
+            ),
+          ),
+          Switch.adaptive(value: on, onChanged: enabled ? onChanged : null),
+        ],
       ),
     );
   }
