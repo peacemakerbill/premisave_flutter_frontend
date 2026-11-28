@@ -280,6 +280,8 @@ class _PropertyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          CoverThumb(url: item.coverThumbUrl, height: 120),
+          const SizedBox(height: 14),
           Row(
             children: <Widget>[
               Expanded(child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),

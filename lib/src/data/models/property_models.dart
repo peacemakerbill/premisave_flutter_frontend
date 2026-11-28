@@ -221,12 +221,16 @@ class PropertyOccupancy {
   PropertyOccupancy.fromJson(Map<String, dynamic> j)
       : id = strOr(asMap(j['property'])['id']),
         title = strOr(asMap(j['property'])['title'], 'Property'),
+        coverThumbUrl = str(asMap(j['property'])['coverThumbUrl']),
         totalUnits = intOr(j['totalUnits']),
         occupiedUnits = intOr(j['occupiedUnits']),
         occupancyRate = doubleOrNull(j['occupancyRate']) ?? 0;
 
   final String id;
   final String title;
+
+  /// Small picture of the property's cover, or null when it has none.
+  final String? coverThumbUrl;
   final int totalUnits;
   final int occupiedUnits;
   final double occupancyRate;

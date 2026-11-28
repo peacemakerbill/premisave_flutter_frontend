@@ -85,24 +85,32 @@ class OwnerOverviewTab extends ConsumerWidget {
               PCard(
                 margin: const EdgeInsets.only(bottom: 10),
                 onTap: o.id.isEmpty ? null : () => _page(context, o.title, PropertyDetailPage(propertyId: o.id)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(child: Text(o.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                        Text('${o.occupiedUnits} of ${o.totalUnits} units', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
-                        if (o.id.isNotEmpty) Icon(Icons.chevron_right_rounded, color: context.mutedColor),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: o.totalUnits == 0 ? 0 : o.occupiedUnits / o.totalUnits,
-                        minHeight: 8,
-                        backgroundColor: context.pal.accent.op(0.12),
-                        color: context.pal.accent,
+                    CoverThumb(url: o.coverThumbUrl, width: 72, height: 72),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(child: Text(o.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                              Text('${o.occupiedUnits} of ${o.totalUnits} units', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+                              if (o.id.isNotEmpty) Icon(Icons.chevron_right_rounded, color: context.mutedColor),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: o.totalUnits == 0 ? 0 : o.occupiedUnits / o.totalUnits,
+                              minHeight: 8,
+                              backgroundColor: context.pal.accent.op(0.12),
+                              color: context.pal.accent,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
