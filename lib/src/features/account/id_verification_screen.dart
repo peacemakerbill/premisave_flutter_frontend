@@ -8,6 +8,7 @@ import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/id_check_models.dart';
+import '../../data/models/user_model.dart' show idTypeLabelOf;
 import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import '../../state/providers.dart';
 import '../../state/session_controller.dart';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../state/technician_providers.dart';
 import '../overview/technician/technician_overview.dart';
