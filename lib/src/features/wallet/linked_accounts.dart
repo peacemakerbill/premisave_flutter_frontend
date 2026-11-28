@@ -14,6 +14,7 @@ import '../../state/service_providers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import 'mobile_money_networks.dart';
+import 'provider_marks.dart';
 
 /// Where money comes from and goes to: one tab for each payment provider the wallet works with.
 class LinkedAccountsTab extends StatelessWidget {
@@ -34,7 +35,7 @@ class LinkedAccountsTab extends StatelessWidget {
                   height: 46,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[Icon(p.icon, size: 18), const SizedBox(width: 8), Text(p.name)],
+                    children: <Widget>[ProviderMark(p.mark, color: p.color, size: 26), const SizedBox(width: 9), Text(p.name)],
                   ),
                 ),
             ],
@@ -51,18 +52,18 @@ class LinkedAccountsTab extends StatelessWidget {
 }
 
 class _Provider {
-  const _Provider(this.name, this.icon, this.color);
+  const _Provider(this.name, this.mark, this.color);
 
   final String name;
-  final IconData icon;
+  final MarkKind mark;
   final Color color;
 }
 
-const _mpesa = _Provider('M-Pesa', Icons.phone_android_rounded, Color(0xFF2E9E5B));
-const _paypal = _Provider('PayPal', Icons.account_balance_wallet_rounded, Color(0xFF1F5FBF));
-const _stripe = _Provider('Stripe', Icons.credit_card_rounded, Color(0xFF635BFF));
-const _flutterwave = _Provider('Flutterwave', Icons.waves_rounded, Color(0xFFE08A00));
-const _nowpayments = _Provider('NOWPayments', Icons.currency_bitcoin_rounded, Color(0xFF0F9AA8));
+const _mpesa = _Provider('M-Pesa', MarkKind.phone, Color(0xFF2E9E5B));
+const _paypal = _Provider('PayPal', MarkKind.wallet, Color(0xFF1F5FBF));
+const _stripe = _Provider('Stripe', MarkKind.card, Color(0xFF635BFF));
+const _flutterwave = _Provider('Flutterwave', MarkKind.waves, Color(0xFFE08A00));
+const _nowpayments = _Provider('NOWPayments', MarkKind.coin, Color(0xFF0F9AA8));
 const List<_Provider> _providers = <_Provider>[_mpesa, _paypal, _stripe, _flutterwave, _nowpayments];
 
 /// The coins offered when saving an address. Any other NOWPayments code can be typed in the box under it.
@@ -162,7 +163,7 @@ class _Panel extends StatelessWidget {
     required this.status,
     this.good = false,
     this.children = const <Widget>[],
-    this.icon,
+    this.mark,
   });
 
   final _Provider provider;
@@ -170,7 +171,7 @@ class _Panel extends StatelessWidget {
   final String blurb;
   final String status;
   final bool good;
-  final IconData? icon;
+  final MarkKind? mark;
   final List<Widget> children;
 
   @override
@@ -183,7 +184,7 @@ class _Panel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              IconBadge(icon ?? provider.icon, size: 44, color: provider.color),
+              ProviderMark(mark ?? provider.mark, color: provider.color, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -273,10 +274,10 @@ class _Buttons extends StatelessWidget {
 
 /// One saved thing in a list (a card, an address) with its own actions.
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.color, required this.icon, required this.title, this.subtitle, this.badge, this.trailing});
+  const _ItemTile({required this.color, required this.mark, required this.title, this.subtitle, this.badge, this.trailing});
 
   final Color color;
-  final IconData icon;
+  final MarkKind mark;
   final String title;
   final String? subtitle;
   final String? badge;
@@ -294,7 +295,7 @@ class _ItemTile extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          IconBadge(icon, size: 38, color: color),
+          ProviderMark(mark, color: color, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -372,7 +373,7 @@ class _MpesaView extends ConsumerWidget {
           ),
           _Panel(
             provider: _mpesa,
-            icon: Icons.storefront_outlined,
+            mark: MarkKind.shop,
             title: 'Pochi number',
             blurb: 'A separate number for withdrawals to a Pochi account. It is never copied from the M-Pesa number.',
             status: pochi.isEmpty ? 'Not set' : 'Active',
@@ -481,7 +482,7 @@ class _PaypalView extends ConsumerWidget {
           ),
           _Panel(
             provider: _paypal,
-            icon: Icons.mark_email_read_outlined,
+            mark: MarkKind.mail,
             title: 'Payout email',
             blurb: 'Withdrawals to PayPal are sent to this address.',
             status: payout.isEmpty ? 'Not set' : 'Active',
@@ -630,7 +631,7 @@ class _StripeView extends ConsumerWidget {
               for (final c in data.cards)
                 _ItemTile(
                   color: _stripe.color,
-                  icon: Icons.credit_card_rounded,
+                  mark: MarkKind.card,
                   title: '${pick(c, <String>['brand'], 'Card')} ending ${pick(c, <String>['last4'])}',
                   subtitle: <String>[
                     if (pick(c, <String>['expMonth']).isNotEmpty) 'Expires ${pick(c, <String>['expMonth'])}/${pick(c, <String>['expYear'])}',
@@ -674,7 +675,7 @@ class _StripeView extends ConsumerWidget {
           if (data.simulation)
             _Panel(
               provider: _stripe,
-              icon: Icons.science_outlined,
+              mark: MarkKind.flask,
               title: 'Sandbox test cards',
               blurb: 'Only shown in the sandbox. One tap saves a Stripe test card as if it had been typed. '
                   'On Stripe\'s page you can also type 4242 4242 4242 4242 with any future date and any CVC.',
@@ -683,7 +684,7 @@ class _StripeView extends ConsumerWidget {
                 for (final c in data.testCards)
                   _ItemTile(
                     color: _stripe.color,
-                    icon: Icons.credit_card_rounded,
+                    mark: MarkKind.card,
                     title: pick(c, <String>['label'], 'Test card'),
                     subtitle: pick(c, <String>['note']),
                     trailing: PButton(
@@ -697,7 +698,7 @@ class _StripeView extends ConsumerWidget {
             ),
           _Panel(
             provider: _stripe,
-            icon: Icons.account_balance_rounded,
+            mark: MarkKind.bank,
             title: 'Bank account',
             blurb: 'A bank linked through Stripe, used to withdraw to your bank.',
             status: !bankLinked ? 'Not linked' : (ready ? 'Ready' : 'Setup unfinished'),
@@ -1058,7 +1059,7 @@ class _NowPaymentsView extends ConsumerWidget {
               for (final a in list)
                 _ItemTile(
                   color: _nowpayments.color,
-                  icon: Icons.currency_bitcoin_rounded,
+                  mark: MarkKind.coin,
                   title: '${pick(a, <String>['label'])}  ${pick(a, <String>['currency']).toUpperCase()}',
                   subtitle: <String>[
                     shorten(pick(a, <String>['address'])),
