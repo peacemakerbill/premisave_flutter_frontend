@@ -9,8 +9,10 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/wallet_models.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../shared/export_sheet.dart';
 import '../shared/person_widgets.dart';
 import '../shared/service_widgets.dart';
+import 'statement_export.dart';
 
 void _refreshWallet(WidgetRef ref) {
   ref.invalidate(walletProvider);
@@ -322,17 +324,27 @@ class _StatementSheetState extends ConsumerState<StatementSheet> {
               return InlineMessage(ApiException.from(snap.error!).message, kind: MessageKind.error);
             }
             final s = snap.data!;
-            return PCard(
-              child: Column(
-                children: <Widget>[
-                  KeyValueLine('Opening balance', formatMoney(s.openingBalance)),
-                  KeyValueLine('Money in', formatMoney(s.totalCredits)),
-                  KeyValueLine('Money out', formatMoney(s.totalDebits)),
-                  const Divider(),
-                  KeyValueLine('Closing balance', formatMoney(s.closingBalance), bold: true),
-                  KeyValueLine('Entries', '${s.transactions.length}'),
-                ],
-              ),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                PCard(
+                  child: Column(
+                    children: <Widget>[
+                      KeyValueLine('Opening balance', formatMoney(s.openingBalance)),
+                      KeyValueLine('Money in', formatMoney(s.totalCredits)),
+                      KeyValueLine('Money out', formatMoney(s.totalDebits)),
+                      const Divider(),
+                      KeyValueLine('Closing balance', formatMoney(s.closingBalance), bold: true),
+                      KeyValueLine('Entries', '${s.transactions.length}'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ExportButton(label: 'Export statement', build: () => statementTable(s)),
+                ),
+              ],
             );
           },
         ),

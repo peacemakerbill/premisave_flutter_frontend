@@ -104,6 +104,34 @@ Future<String> fileStoreDownload({
   }
 }
 
+/// Writes [bytes] into [folder] as [fileName] and returns where it ended up. A name that is taken gets a number. When the
+/// folder cannot be written, the file goes into the app's own folder instead so it is never lost.
+Future<String> fileStoreSaveBytes({
+  required Uint8List bytes,
+  required String fileName,
+  required String folder,
+  String? mimeType,
+}) async {
+  final name = safeFileName(fileName);
+  await _askStorageAccess();
+
+  Future<String> writeInto(String dir) async {
+    await Directory(dir).create(recursive: true);
+    final target = await _uniquePath(dir, name);
+    await File(target).writeAsBytes(bytes, flush: true);
+    return target;
+  }
+
+  try {
+    return await writeInto(folder);
+  } on FileSystemException {
+    final docs = await getApplicationDocumentsDirectory();
+    final last = folder.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).toList();
+    final leaf = last.isEmpty ? 'Premisave' : last.last;
+    return writeInto(joinPath(joinPath(docs.path, 'Premisave'), leaf));
+  }
+}
+
 Future<bool> fileStoreExists(String path) async {
   try {
     return await File(path).exists();

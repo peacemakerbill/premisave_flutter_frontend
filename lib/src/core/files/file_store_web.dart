@@ -37,6 +37,25 @@ Future<String> fileStoreDownload({
   return browserSavedMarker;
 }
 
+/// Hands the bytes to the browser as a download.
+Future<String> fileStoreSaveBytes({
+  required Uint8List bytes,
+  required String fileName,
+  required String folder,
+  String? mimeType,
+}) async {
+  final blob = web.Blob(<JSAny>[bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType ?? 'application/octet-stream'));
+  final objectUrl = web.URL.createObjectURL(blob);
+  final a = web.HTMLAnchorElement()
+    ..href = objectUrl
+    ..download = safeFileName(fileName);
+  web.document.body?.append(a);
+  a.click();
+  a.remove();
+  web.URL.revokeObjectURL(objectUrl);
+  return browserSavedMarker;
+}
+
 Future<bool> fileStoreExists(String path) async => false;
 
 Future<Uint8List?> fileStoreRead(String path, {int? maxBytes}) async => null;

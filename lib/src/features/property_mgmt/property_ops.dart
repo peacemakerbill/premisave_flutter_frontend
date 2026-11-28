@@ -6,6 +6,8 @@ import '../../core/widgets/widgets.dart';
 import '../../data/repositories/profile_repository.dart';
 import '../../data/repositories/property_repository.dart';
 import '../../state/providers.dart';
+import '../shared/export_records.dart';
+import '../shared/export_sheet.dart';
 import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
@@ -517,7 +519,7 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: <Widget>[
         const BlockTitle('Occupancy'),
-        _ReportBlock(key: ValueKey<String>('occ$_bump'), load: repo.occupancyReport),
+        _ReportBlock(key: ValueKey<String>('occ$_bump'), title: 'Occupancy report', load: repo.occupancyReport),
         const SizedBox(height: 16),
         const BlockTitle('Revenue'),
         Row(
@@ -528,7 +530,7 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
           ],
         ),
         const SizedBox(height: 10),
-        _ReportBlock(key: ValueKey<String>('rev$_bump'), load: () => repo.revenueReport(_start, _end)),
+        _ReportBlock(key: ValueKey<String>('rev$_bump'), title: 'Revenue report', load: () => repo.revenueReport(_start, _end)),
       ],
     );
   }
@@ -536,9 +538,10 @@ class _ReportsTabState extends ConsumerState<ReportsTab> {
 
 /// One report: the numbers as label and value rows, with the error and a retry when the call fails.
 class _ReportBlock extends StatefulWidget {
-  const _ReportBlock({super.key, required this.load});
+  const _ReportBlock({super.key, required this.load, required this.title});
 
   final Future<Json> Function() load;
+  final String title;
 
   @override
   State<_ReportBlock> createState() => _ReportBlockState();
@@ -559,7 +562,15 @@ class _ReportBlockState extends State<_ReportBlock> {
               _future = widget.load();
             }));
         final data = snap.data ?? <String, dynamic>{};
-        return PCard(child: data.isEmpty ? const Text('Nothing to report for this period.') : MapDetail(data));
+        if (data.isEmpty) return const PCard(child: Text('Nothing to report for this period.'));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Align(alignment: Alignment.centerRight, child: ExportButton(build: () => tableFromObject(data, title: widget.title))),
+            const SizedBox(height: 8),
+            PCard(child: MapDetail(data)),
+          ],
+        );
       },
     );
   }
@@ -582,6 +593,7 @@ class _BlacklistTabState extends ConsumerState<BlacklistTab> {
     return ResourceSection(
       load: repo.blacklist,
       intro: 'Tenants you have blacklisted. Other owners can see the reason.',
+      exportTitle: 'Blacklist',
       emptyTitle: 'Nobody is blacklisted',
       emptyIcon: Icons.block_outlined,
       row: RowView(

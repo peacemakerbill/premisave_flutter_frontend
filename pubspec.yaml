@@ -47,6 +47,8 @@ dependencies:
   audioplayers: ^6.1.0
   video_player: ^2.9.0
   pdfrx: ^2.0.0
+  # Writes the PDF files of the export sheet. pdfrx above only shows PDFs.
+  pdf: ^3.11.1
   # Audio and video calls. LiveKit is the media engine. flutter_webrtc is pulled in by livekit_client; it is listed
   # here because the call screen uses its screen capture helpers directly.
   livekit_client: ^2.13.1
@@ -65,6 +67,7 @@ flutter:
 
   assets:
     - assets/sounds/
+    - assets/brand/app_icon.png
 
   fonts:
     - family: PlusJakartaSans

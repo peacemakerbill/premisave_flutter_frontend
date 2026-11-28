@@ -183,6 +183,7 @@ class SortBar extends StatelessWidget {
     required this.shown,
     required this.total,
     this.isDefault = false,
+    this.trailing,
   });
 
   final List<SortOption> options;
@@ -195,6 +196,9 @@ class SortBar extends StatelessWidget {
 
   /// True while the list is in its automatic order, newest first, because nobody has picked one yet.
   final bool isDefault;
+
+  /// A button after the sort menu, such as Export.
+  final Widget? trailing;
 
   SortOption? get _current {
     final c = choice;
@@ -295,6 +299,7 @@ class SortBar extends StatelessWidget {
                 ),
               ),
             ),
+            if (trailing != null) ...<Widget>[const SizedBox(width: 4), trailing!],
           ],
         ),
         if (shown != total)

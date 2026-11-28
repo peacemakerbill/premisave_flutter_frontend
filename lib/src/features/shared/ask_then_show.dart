@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/widgets/widgets.dart';
+import 'export_records.dart';
+import 'export_sheet.dart';
 import 'resource_form.dart';
 import 'resource_view.dart';
 
 /// A form on the screen itself that asks for a few values and shows what the server answers. For questions such as
 /// "can this amount be refunded" where the answer is the point.
 class AskThenShow extends StatefulWidget {
-  const AskThenShow({super.key, required this.fields, required this.submitLabel, required this.fetch, this.intro, this.resultBuilder});
+  const AskThenShow({super.key, required this.fields, required this.submitLabel, required this.fetch, this.intro, this.resultBuilder, this.exportTitle});
 
   final List<FieldSpec> fields;
   final String submitLabel;
@@ -18,6 +20,9 @@ class AskThenShow extends StatefulWidget {
   /// Shows the answer in a way of its own, for example one that keeps asking until a late answer arrives. Without it the
   /// answer is listed field by field.
   final Widget Function(BuildContext context, Json answer)? resultBuilder;
+
+  /// Offers an Export button above the plain answer, saving it as a file with this title.
+  final String? exportTitle;
 
   @override
   State<AskThenShow> createState() => _AskThenShowState();
@@ -54,7 +59,17 @@ class _AskThenShowState extends State<AskThenShow> {
           if (widget.resultBuilder != null)
             KeyedSubtree(key: ValueKey<int>(_round), child: widget.resultBuilder!(context, _answer!))
           else
-            PCard(child: MapDetail(_answer!)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (widget.exportTitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Align(alignment: Alignment.centerRight, child: ExportButton(build: () => tableFromObject(_answer!, title: widget.exportTitle!))),
+                  ),
+                PCard(child: MapDetail(_answer!)),
+              ],
+            ),
         ],
       ],
     );

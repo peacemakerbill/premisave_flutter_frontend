@@ -497,6 +497,7 @@ class _ReconciliationTabState extends ConsumerState<ReconciliationTab> {
             intro: _failed
                 ? 'These did not go through, so no money moved. If a customer says they paid, check with the provider first. If the money did arrive, credit their wallet.'
                 : 'These are not confirmed yet. Check with the provider, then approve to complete one or reject to close it. Nothing is approved on its own.',
+            exportTitle: _failed ? 'Failed payments' : 'Payments to resolve',
             emptyTitle: _failed ? 'Nothing failed' : 'Nothing to resolve',
             emptyMessage: _failed ? 'No payment failed in the last 30 days.' : 'Every payment has reached a final state.',
             emptyIcon: Icons.rule_rounded,
@@ -1018,13 +1019,14 @@ class FinanceReportsTab extends ConsumerWidget {
           Expanded(
             child: TabBarView(
               children: <Widget>[
-                ResourceView(load: repo.adminSummary, intro: 'Everything the wallet service holds and has moved.'),
-                ResourceView(load: repo.financeSummary, intro: 'Totals by provider and kind.'),
-                ResourceView(load: repo.adminBalanceOverview, intro: 'Balances across every wallet.'),
+                ResourceView(load: repo.adminSummary, intro: 'Everything the wallet service holds and has moved.', exportTitle: 'Wallet service summary'),
+                ResourceView(load: repo.financeSummary, intro: 'Totals by provider and kind.', exportTitle: 'Finance summary'),
+                ResourceView(load: repo.adminBalanceOverview, intro: 'Balances across every wallet.', exportTitle: 'Wallet balances'),
                 AskThenShow(
                   intro: 'Money movement for one day.',
                   fields: const <FieldSpec>[FieldSpec('date', 'Day', kind: FieldKind.date, required: true)],
                   submitLabel: 'Show',
+                  exportTitle: 'Daily money movement',
                   fetch: (v) => repo.adminDaily(DateTime.parse(v['date'] as String)),
                 ),
               ],

@@ -11,13 +11,16 @@ import '../../data/repositories/wallet_repository.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import '../shared/ask_then_show.dart';
+import '../shared/export_sheet.dart';
 import '../shared/hub.dart';
 import '../shared/person_widgets.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
+import '../../data/models/wallet_models.dart';
 import 'activity_names.dart';
 import 'wallet_accounts.dart';
 import 'wallet_money.dart';
+import 'statement_export.dart';
 import 'wallet_screen.dart';
 
 /// The wallet with a menu for each part of it: balance, money in and out, history, statements, linked accounts, payment
@@ -185,6 +188,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
           child: ResourceSection(
             refreshKey: '$_kind$_status$_from$_to',
             load: _load,
+            exportTitle: 'Wallet activity',
             emptyTitle: 'Nothing here',
             emptyMessage: 'Money that moves in and out of the wallet shows here.',
             emptyIcon: Icons.receipt_long_outlined,
@@ -240,6 +244,17 @@ class StatementTab extends ConsumerWidget {
         }),
       ],
       fetch: repo.statementData,
+      resultBuilder: (context, answer) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Align(
+            alignment: Alignment.centerRight,
+            child: ExportButton(label: 'Export statement', build: () => statementTable(WalletStatement.fromJson(answer))),
+          ),
+          const SizedBox(height: 10),
+          PCard(child: MapDetail(answer)),
+        ],
+      ),
     );
   }
 }

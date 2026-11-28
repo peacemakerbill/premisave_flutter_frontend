@@ -50,6 +50,7 @@ class _AdminListings extends ConsumerWidget {
       load: () => repo.adminListings(status: status, archived: archived, deleted: deleted),
       detail: (m) => repo.adminListing(id(m)),
       intro: intro,
+      exportTitle: 'Moderation list',
       emptyTitle: 'Nothing here',
       emptyMessage: 'No listings in this state.',
       emptyIcon: Icons.home_work_outlined,
@@ -137,6 +138,7 @@ class _BookingsToReview extends ConsumerWidget {
     return ResourceSection(
       load: () => repo.bookingsNeedingReviewRaw(),
       intro: 'Bookings the automatic jobs gave up on: a payment that could not be confirmed, or a payout that failed.',
+      exportTitle: 'Items to review',
       emptyTitle: 'Nothing needs review',
       emptyMessage: 'Every booking is settled.',
       emptyIcon: Icons.fact_check_outlined,

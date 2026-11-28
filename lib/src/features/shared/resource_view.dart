@@ -8,6 +8,8 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
+import 'export_records.dart';
+import 'export_sheet.dart';
 import 'media_viewer.dart';
 import 'resource_form.dart';
 import 'person_widgets.dart';
@@ -435,6 +437,8 @@ class ResourceSection extends StatefulWidget {
     this.sortable = true,
     this.defaultSort,
     this.extraSorts = const <SortOption>[],
+    this.exportable = true,
+    this.exportTitle,
   });
 
   final Future<List<Json>> Function() load;
@@ -450,6 +454,13 @@ class ResourceSection extends StatefulWidget {
 
   /// Sorts to offer first, for a field the records name in a way the list cannot guess.
   final List<SortOption> extraSorts;
+
+  /// Offers an Export button that saves the list as a PDF, Excel, Word or CSV file.
+  final bool exportable;
+
+  /// The title of the exported document. Without it the title comes from the empty message, "No wallets found" giving
+  /// "Wallets".
+  final String? exportTitle;
   final List<ItemAction> headerActions;
   final List<ItemAction> itemActions;
 
@@ -502,6 +513,26 @@ class _ResourceSectionState extends State<ResourceSection> {
     setState(() {
       _future = widget.load();
     });
+  }
+
+  String get _exportTitle {
+    final given = widget.exportTitle;
+    if (given != null && given.trim().isNotEmpty) return given.trim();
+    var t = widget.emptyTitle.trim();
+    if (t.startsWith('No ')) {
+      t = t.substring(3).replaceAll(RegExp(r'\s+(found|yet)$'), '');
+      return t.isEmpty ? 'List' : '${t[0].toUpperCase()}${t.substring(1)}';
+    }
+    return 'List';
+  }
+
+  Widget? _exportButton(List<Json> shownItems, {bool compact = true}) {
+    if (!widget.exportable) return null;
+    return ExportButton(
+      compact: compact,
+      label: compact ? 'Export this list' : 'Export',
+      build: () => tableFromRecords(shownItems, title: _exportTitle, hidden: widget.hidden),
+    );
   }
 
   Future<void> _open(Json item) async {
@@ -601,7 +632,13 @@ class _ResourceSectionState extends State<ResourceSection> {
                         total: all.length,
                         onChoice: (c) => setState(() => _choice = c),
                         onQuery: (q) => setState(() => _query = q),
+                        trailing: _exportButton(items),
                       ),
+                    )
+                  else if (widget.exportable)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Align(alignment: Alignment.centerRight, child: _exportButton(items, compact: false)),
                     ),
                   if (items.isEmpty)
                     Padding(
@@ -743,6 +780,7 @@ class ResourceView extends StatefulWidget {
     this.maxWidth = 820,
     this.summary,
     this.emptyMessage = 'Nothing to show yet.',
+    this.exportTitle,
   });
 
   final Future<Json> Function() load;
@@ -756,6 +794,9 @@ class ResourceView extends StatefulWidget {
   /// Something to show above the fields, such as a balance.
   final Widget Function(Json data)? summary;
   final String emptyMessage;
+
+  /// Offers an Export button that saves this view as a file with this title. Without it there is no button.
+  final String? exportTitle;
 
   @override
   State<ResourceView> createState() => _ResourceViewState();
@@ -813,6 +854,14 @@ class _ResourceViewState extends State<ResourceView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   if (widget.summary != null) ...<Widget>[widget.summary!(data), const SizedBox(height: 12)],
+                  if (widget.exportTitle != null && data.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: ExportButton(build: () => tableFromObject(data, title: widget.exportTitle!, hidden: widget.hidden)),
+                      ),
+                    ),
                   if (data.isEmpty)
                     Text(widget.emptyMessage, style: TextStyle(color: context.mutedColor))
                   else
