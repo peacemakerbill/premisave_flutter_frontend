@@ -388,7 +388,7 @@ class LogoShelf {
   }
 }
 
-/// A provider's official logo when its file is in assets/logos, on a white tile with a soft moving shine. When there
+/// A provider's official logo when its file is in assets/logos, on a still white tile. When there
 /// is no name, or no file, it shows the drawn [ProviderMark] instead, so a missing file never leaves a hole.
 class ProviderLogo extends StatelessWidget {
   const ProviderLogo(this.name, {super.key, required this.mark, required this.color, this.size = 44});
@@ -413,7 +413,8 @@ class ProviderLogo extends StatelessWidget {
   }
 }
 
-class _LogoTile extends StatefulWidget {
+/// The official logo on a plain white tile. It does not move.
+class _LogoTile extends StatelessWidget {
   const _LogoTile({required this.path, required this.color, required this.size});
 
   final String path;
@@ -421,93 +422,18 @@ class _LogoTile extends StatefulWidget {
   final double size;
 
   @override
-  State<_LogoTile> createState() => _LogoTileState();
-}
-
-class _LogoTileState extends State<_LogoTile> with SingleTickerProviderStateMixin {
-  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600));
-  bool? _still;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = MediaQuery.disableAnimationsOf(context);
-    if (still == _still) return;
-    _still = still;
-    if (still) {
-      _clock.stop();
-      _clock.value = 0;
-    } else {
-      _clock.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final s = widget.size;
-    final radius = BorderRadius.circular(s * 0.28);
-    return RepaintBoundary(
-      child: Container(
-        width: s,
-        height: s,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: radius,
-          border: Border.all(color: widget.color.op(0.25)),
-          boxShadow: <BoxShadow>[BoxShadow(color: widget.color.op(0.18), blurRadius: s * 0.22, offset: Offset(0, s * 0.06))],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.all(s * 0.16),
-                child: AnimatedBuilder(
-                  animation: _clock,
-                  builder: (context, child) => Transform.scale(scale: 1 + 0.025 * math.sin(2 * math.pi * _clock.value), child: child),
-                  child: SvgPicture.asset(widget.path, fit: BoxFit.contain),
-                ),
-              ),
-              IgnorePointer(child: CustomPaint(painter: _ShinePainter(_clock, widget.color))),
-            ],
-          ),
-        ),
+    final radius = BorderRadius.circular(size * 0.28);
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: radius,
+        border: Border.all(color: color.op(0.25)),
       ),
+      child: SvgPicture.asset(path, fit: BoxFit.contain),
     );
   }
-}
-
-/// A band of light that crosses the tile during the first part of each cycle and then rests.
-class _ShinePainter extends CustomPainter {
-  _ShinePainter(this.clock, this.color) : super(repaint: clock);
-
-  final Animation<double> clock;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final run = (clock.value / 0.45).clamp(0.0, 1.0);
-    if (run <= 0 || run >= 1) return;
-    final s = size.shortestSide;
-    final x = (run * 1.8 - 0.5) * s;
-    canvas.drawPath(
-      Path()
-        ..moveTo(x, 0)
-        ..lineTo(x + s * 0.22, 0)
-        ..lineTo(x + s * 0.22 - s * 0.35, s)
-        ..lineTo(x - s * 0.35, s)
-        ..close(),
-      Paint()..color = color.op(0.16),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ShinePainter old) => old.color != color;
 }
