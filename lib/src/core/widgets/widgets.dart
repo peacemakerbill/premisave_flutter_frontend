@@ -1,4 +1,5 @@
 export 'brand_mark.dart';
+export 'chip_rail.dart';
 export 'feedback.dart';
 export 'hero_action.dart';
 export 'icon_badge.dart';

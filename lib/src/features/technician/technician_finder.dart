@@ -176,25 +176,18 @@ class _TechnicianFinderState extends ConsumerState<TechnicianFinder> {
           ),
         PTextField(label: 'Search', controller: _search, hint: 'Skill, name or kind of work', prefixIcon: Icons.search_rounded, onChanged: _typed, textInputAction: TextInputAction.search, onSubmitted: (_) => _load(reset: true)),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: <Widget>[
-              Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: const Text('All work'), selected: _category == null, onSelected: (_) => _apply(() { _category = null; }))),
-              if (meta.valueOrNull != null)
-                for (final c in meta.value!.categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(tradeIcon(c.value), size: 17),
-                      label: Text(c.label),
-                      selected: _category == c.value,
-                      onSelected: (_) => _apply(() { _category = _category == c.value ? null : c.value; }),
-                    ),
-                  ),
-            ],
-          ),
+        ChipRail(
+          children: <Widget>[
+            ChoiceChip(label: const Text('All work'), selected: _category == null, onSelected: (_) => _apply(() { _category = null; })),
+            if (meta.valueOrNull != null)
+              for (final c in meta.value!.categories)
+                ChoiceChip(
+                  avatar: Icon(tradeIcon(c.value), size: 17),
+                  label: Text(c.label),
+                  selected: _category == c.value,
+                  onSelected: (_) => _apply(() { _category = _category == c.value ? null : c.value; }),
+                ),
+          ],
         ),
         const SizedBox(height: 8),
         Wrap(

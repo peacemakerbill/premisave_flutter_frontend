@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'src/core/theme/app_theme.dart';
+import 'src/core/widgets/chip_rail.dart' show AppScrollBehavior;
 import 'src/core/widgets/theme_reveal.dart';
 import 'src/features/calls/call_host.dart';
 import 'src/data/social_auth_service.dart';
@@ -92,6 +93,8 @@ class _PremisaveAppState extends ConsumerState<PremisaveApp> with WidgetsBinding
       themeMode: palette == null ? ThemeMode.system : (palette.dark ? ThemeMode.dark : ThemeMode.light),
       themeAnimationDuration: Duration.zero,
       routerConfig: router,
+      // Mouse and trackpad can drag lists and tab rows sideways, so nothing off screen is out of reach on desktop and web.
+      scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) => ThemeReveal(key: _reveal, child: CallHost(child: child ?? const SizedBox.shrink())),
     );
   }
