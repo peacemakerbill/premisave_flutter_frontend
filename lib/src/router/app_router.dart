@@ -77,8 +77,8 @@ import '../features/security/security_events_screen.dart';
 import '../features/security/sessions_screen.dart';
 import '../features/security/sign_in_history_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/review/applications_hub.dart';
 import '../features/review/review_detail_screen.dart';
-import '../features/review/review_queue_screen.dart';
 import '../roles/permissions.dart';
 import '../roles/role_registry.dart';
 import '../state/developer_portal.dart';
@@ -264,7 +264,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/technician-application', pageBuilder: (_, s) => detailPage(s, const TechnicianApplicationScreen())),
           GoRoute(
             path: '/technician-review',
-            pageBuilder: (_, s) => tabPage(s, const TechnicianReviewQueue()),
+            pageBuilder: (_, s) => tabPage(s, const ApplicationsHub(initialTab: ApplicationsTab.technicians)),
             routes: <RouteBase>[
               GoRoute(path: ':id', pageBuilder: (_, s) => detailPage(s, TechnicianReviewDetail(applicationId: s.pathParameters['id']!))),
             ],
@@ -315,7 +315,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/staff',
-            pageBuilder: (_, s) => tabPage(s, const ReviewQueueScreen()),
+            pageBuilder: (_, s) => tabPage(s, const ApplicationsHub(initialTab: ApplicationsTab.homeOwners)),
             routes: <RouteBase>[
               GoRoute(path: ':id', pageBuilder: (_, s) => detailPage(s, ReviewDetailScreen(applicationId: s.pathParameters['id']!))),
             ],

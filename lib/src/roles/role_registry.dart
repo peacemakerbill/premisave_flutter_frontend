@@ -15,7 +15,6 @@ enum AppTab {
   finance,
   moderation,
   applications,
-  technicianReview,
   work,
   repairs,
   users,
@@ -66,7 +65,7 @@ const RoleSpec _homeOwner = RoleSpec(
 );
 
 const RoleSpec _operations = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.technicianReview, AppTab.finance, AppTab.messages, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.finance, AppTab.messages, AppTab.people, AppTab.account],
   capabilities: <Capability>{
     Capability.reviewApplications,
     Capability.approveTechnicians,
@@ -80,7 +79,6 @@ const RoleSpec _finance = RoleSpec(
   tabs: <AppTab>[
     AppTab.home,
     AppTab.applications,
-    AppTab.technicianReview,
     AppTab.finance,
     AppTab.moderation,
     AppTab.messages,
@@ -98,7 +96,7 @@ const RoleSpec _finance = RoleSpec(
 );
 
 const RoleSpec _support = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.technicianReview, AppTab.messages, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.messages, AppTab.people, AppTab.account],
   capabilities: <Capability>{Capability.reviewApplications, Capability.lookupAccounts},
   overviewTitle: 'Support overview',
 );
@@ -113,7 +111,6 @@ const RoleSpec _admin = RoleSpec(
   tabs: <AppTab>[
     AppTab.home,
     AppTab.applications,
-    AppTab.technicianReview,
     AppTab.users,
     AppTab.finance,
     AppTab.moderation,

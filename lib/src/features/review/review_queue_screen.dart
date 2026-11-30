@@ -18,7 +18,10 @@ import '../shared/resource_form.dart';
 
 /// The review queue for staff: counters that open filtered lists, filters, sorting, and a paged list of applications.
 class ReviewQueueScreen extends ConsumerStatefulWidget {
-  const ReviewQueueScreen({super.key});
+  const ReviewQueueScreen({super.key, this.embedded = false});
+
+  /// True when the queue sits inside the Applications tabs, which carry the page title.
+  final bool embedded;
 
   @override
   ConsumerState<ReviewQueueScreen> createState() => _ReviewQueueScreenState();
@@ -235,7 +238,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const PageTitle('Applications', subtitle: 'Home owner applications. Tap a number to see what is behind it.'),
+                    if (!widget.embedded) const PageTitle('Applications', subtitle: 'Home owner applications. Tap a number to see what is behind it.'),
                     const SizedBox(height: 6),
                     stats.maybeWhen(
                       data: (s) => Column(

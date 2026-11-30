@@ -18,7 +18,10 @@ import 'technician_widgets.dart';
 
 /// Staff: the technician applications waiting for review, with counters that open filtered lists.
 class TechnicianReviewQueue extends ConsumerStatefulWidget {
-  const TechnicianReviewQueue({super.key});
+  const TechnicianReviewQueue({super.key, this.embedded = false});
+
+  /// True when the queue sits inside another page (the Applications tabs), so it brings no app bar of its own.
+  final bool embedded;
 
   @override
   ConsumerState<TechnicianReviewQueue> createState() => _QueueState();
@@ -107,10 +110,7 @@ class _QueueState extends ConsumerState<TechnicianReviewQueue> {
   @override
   Widget build(BuildContext context) {
     final stats = ref.watch(technicianStaffStatsProvider);
-    return SubPage(
-      title: 'Technician applications',
-      fallbackRoute: '/home',
-      body: PageBody(
+    final content = PageBody(
         onRefresh: _refresh,
         children: <Widget>[
           stats.maybeWhen(
@@ -170,8 +170,9 @@ class _QueueState extends ConsumerState<TechnicianReviewQueue> {
             if (_hasMore) Center(child: PButton(label: 'Show more', kind: PButtonKind.outline, loading: _loadingMore, onPressed: () { _page += 1; _load(); })),
           ],
         ],
-      ),
     );
+    if (widget.embedded) return content;
+    return SubPage(title: 'Technician applications', fallbackRoute: '/home', body: content);
   }
 }
 

@@ -11,20 +11,95 @@ import '../../data/models/c2b_models.dart';
 import '../../state/c2b_session.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../shared/phone_owner_check.dart';
 import '../shared/service_widgets.dart';
 
-/// M-Pesa name lookup for staff. It asks the C2B Hakikisha service who owns an M-Pesa number, the same question
-/// Safaricom asks it before a customer pays. Signed in staff connect automatically: the service reads its own username
-/// and password from its application.yml and hands out a token for the staff member's Premisave sign in. Typing the
-/// credentials is only a fallback for when the service has no JWT_SECRET set.
-class NameLookupScreen extends ConsumerStatefulWidget {
+/// M-Pesa name lookup for staff, in two tabs: C2B Hakikisha, which asks the Premisave C2B service about its own
+/// accounts, and B2C Hakikisha, which asks Safaricom who an M-Pesa number belongs to before a payout.
+class NameLookupScreen extends StatelessWidget {
   const NameLookupScreen({super.key});
 
   @override
-  ConsumerState<NameLookupScreen> createState() => _NameLookupScreenState();
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: <Widget>[
+          const TabBar(tabs: <Tab>[Tab(text: 'C2B Hakikisha'), Tab(text: 'B2C Hakikisha')]),
+          const Expanded(child: TabBarView(children: <Widget>[C2bLookupTab(), B2cLookupTab()])),
+        ],
+      ),
+    );
+  }
 }
 
-class _NameLookupScreenState extends ConsumerState<NameLookupScreen> {
+/// B2C Hakikisha: asks Safaricom, through the wallet service, for the name registered on any M-Pesa number. Safaricom gives
+/// the first name in full and hides most of the rest. A name can be typed to see whether it fits.
+class B2cLookupTab extends StatefulWidget {
+  const B2cLookupTab({super.key});
+
+  @override
+  State<B2cLookupTab> createState() => _B2cLookupTabState();
+}
+
+class _B2cLookupTabState extends State<B2cLookupTab> with AutomaticKeepAliveClientMixin {
+  final TextEditingController _number = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return PageBody(
+      maxWidth: 640,
+      children: <Widget>[
+        const PageTitle('B2C Hakikisha', subtitle: 'Check the name registered on an M-Pesa number before a payout.'),
+        const SizedBox(height: 12),
+        PCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              PTextField(
+                label: 'M-Pesa number',
+                controller: _number,
+                keyboardType: TextInputType.phone,
+                prefixIcon: Icons.phone_iphone_rounded,
+                hint: '2547...',
+                autofocus: true,
+              ),
+              PhoneOwnerCheck(controller: _number, ownerIs: OwnerIs.other),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const InlineMessage('Safaricom hides most of the name to protect its owner. Each person can only check a limited number of numbers an hour, so numbers cannot be scanned for names.'),
+      ],
+    );
+  }
+}
+
+/// C2B Hakikisha: asks the C2B Hakikisha service who owns an M-Pesa number, the same question
+/// Safaricom asks it before a customer pays. Signed in staff connect automatically: the service reads its own username
+/// and password from its application.yml and hands out a token for the staff member's Premisave sign in. Typing the
+/// credentials is only a fallback for when the service has no JWT_SECRET set.
+class C2bLookupTab extends ConsumerStatefulWidget {
+  const C2bLookupTab({super.key});
+
+  @override
+  ConsumerState<C2bLookupTab> createState() => _C2bLookupTabState();
+}
+
+class _C2bLookupTabState extends ConsumerState<C2bLookupTab> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   bool _connecting = false;
   String? _autoError;
 
@@ -51,11 +126,12 @@ class _NameLookupScreenState extends ConsumerState<NameLookupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final session = ref.watch(c2bSessionProvider);
     return PageBody(
       maxWidth: 640,
       children: <Widget>[
-        const PageTitle('M-Pesa name lookup', subtitle: 'Check who an M-Pesa number belongs to before money moves.'),
+        const PageTitle('C2B Hakikisha', subtitle: 'Check who an M-Pesa number belongs to before money moves.'),
         const SizedBox(height: 12),
         if (session.active)
           _LookupCard(shortcode: session.shortcode)
