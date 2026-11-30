@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/money.dart';
+import '../../core/widgets/p_tab_bar.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import 'merchant_application_view.dart';
@@ -125,7 +126,7 @@ class _MerchantTabState extends ConsumerState<MerchantTab> {
       length: 2,
       child: Column(
         children: <Widget>[
-          const TabBar(tabs: <Tab>[Tab(text: 'Applications'), Tab(text: 'Merchant numbers')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'Applications'), Tab(text: 'Merchant numbers')]),
           Expanded(
             child: TabBarView(
               children: <Widget>[

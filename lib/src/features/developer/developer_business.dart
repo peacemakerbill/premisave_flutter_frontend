@@ -132,9 +132,7 @@ class _DeveloperBusinessPageState extends ConsumerState<DeveloperBusinessPage> {
       length: 5,
       child: Column(
         children: <Widget>[
-          const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+          const PTabBar(
             tabs: <Tab>[Tab(text: 'Overview'), Tab(text: 'Application'), Tab(text: 'Documents'), Tab(text: 'Timeline'), Tab(text: 'Apps')],
           ),
           Expanded(

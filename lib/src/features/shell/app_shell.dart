@@ -49,7 +49,8 @@ class AppShell extends ConsumerWidget {
       return PScaffold(
         body: Row(
           children: <Widget>[
-            NavigationRail(
+            _ScrollingRail(
+              child: NavigationRail(
               selectedIndex: index,
               onDestinationSelected: go,
               extended: extended,
@@ -96,7 +97,7 @@ class AppShell extends ConsumerWidget {
                   ),
                 ),
               ),
-            ),
+            )),
             VerticalDivider(width: 1, color: context.borderColor),
             Expanded(child: child),
           ],
@@ -126,6 +127,27 @@ class AppShell extends ConsumerWidget {
                 label: d.label,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The side menu of a wide screen. When there are more entries than the window is tall (an administrator has eleven), the
+/// menu scrolls instead of overflowing, and it still fills the height when there is room so the profile picture stays at
+/// the bottom.
+class _ScrollingRail extends StatelessWidget {
+  const _ScrollingRail({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(child: child),
         ),
       ),
     );

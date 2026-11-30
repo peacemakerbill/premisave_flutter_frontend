@@ -886,7 +886,7 @@ class _GatewaysTabState extends ConsumerState<GatewaysTab> {
       length: 2,
       child: Column(
         children: <Widget>[
-          const TabBar(tabs: <Tab>[Tab(text: 'Live'), Tab(text: 'Saved')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'Live'), Tab(text: 'Saved')]),
           Expanded(
             child: TabBarView(
               children: <Widget>[
@@ -1006,7 +1006,7 @@ class FinanceReportsTab extends ConsumerWidget {
       length: 4,
       child: Column(
         children: <Widget>[
-          const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: <Tab>[Tab(text: 'Summary'), Tab(text: 'Finance'), Tab(text: 'Balances'), Tab(text: 'Daily')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'Summary'), Tab(text: 'Finance'), Tab(text: 'Balances'), Tab(text: 'Daily')]),
           Expanded(
             child: TabBarView(
               children: <Widget>[

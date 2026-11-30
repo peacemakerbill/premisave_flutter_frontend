@@ -41,7 +41,7 @@ class ProfileViewsScreen extends ConsumerWidget {
               },
               orElse: () => const SizedBox.shrink(),
             ),
-            const TabBar(
+            const PTabBar(
               tabs: <Widget>[Tab(text: 'Viewed me'), Tab(text: 'I viewed')],
             ),
             const Expanded(

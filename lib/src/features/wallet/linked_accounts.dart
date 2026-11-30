@@ -26,9 +26,7 @@ class LinkedAccountsTab extends StatelessWidget {
       length: _providers.length,
       child: Column(
         children: <Widget>[
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+          PTabBar(
             tabs: <Tab>[
               for (final p in _providers)
                 Tab(

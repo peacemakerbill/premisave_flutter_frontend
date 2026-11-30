@@ -360,7 +360,7 @@ class _DeveloperAppPageState extends ConsumerState<DeveloperAppPage> {
       length: 2,
       child: Column(
         children: <Widget>[
-          const TabBar(tabs: <Tab>[Tab(text: 'Details'), Tab(text: 'API keys')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'Details'), Tab(text: 'API keys')]),
           Expanded(
             child: TabBarView(
               children: <Widget>[

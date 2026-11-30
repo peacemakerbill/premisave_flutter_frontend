@@ -21,7 +21,7 @@ class ApplicationsHub extends StatelessWidget {
         child: Column(
           children: <Widget>[
             const PageTitle('Applications', subtitle: 'Review technicians and home owners who have applied.'),
-            const TabBar(tabs: <Tab>[Tab(text: 'Technician applications'), Tab(text: 'Home owner applications')]),
+            const PTabBar(tabs: <Tab>[Tab(text: 'Technician applications'), Tab(text: 'Home owner applications')]),
             const Expanded(
               child: TabBarView(
                 children: <Widget>[

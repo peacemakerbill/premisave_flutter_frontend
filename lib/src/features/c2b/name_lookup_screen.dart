@@ -25,7 +25,7 @@ class NameLookupScreen extends StatelessWidget {
       length: 2,
       child: Column(
         children: <Widget>[
-          const TabBar(tabs: <Tab>[Tab(text: 'C2B Hakikisha'), Tab(text: 'B2C Hakikisha')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'C2B Hakikisha'), Tab(text: 'B2C Hakikisha')]),
           const Expanded(child: TabBarView(children: <Widget>[C2bLookupTab(), B2cLookupTab()])),
         ],
       ),

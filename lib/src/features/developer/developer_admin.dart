@@ -20,9 +20,7 @@ class DeveloperAdminTab extends StatelessWidget {
       length: 6,
       child: Column(
         children: <Widget>[
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+          PTabBar(
             tabs: <Tab>[Tab(text: 'Stats'), Tab(text: 'Developers'), Tab(text: 'Administrators'), Tab(text: 'All apps'), Tab(text: 'Transfers'), Tab(text: 'Audit')],
           ),
           Expanded(

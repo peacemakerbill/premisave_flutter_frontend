@@ -204,7 +204,7 @@ class _PropertyDetailPageState extends ConsumerState<PropertyDetailPage> {
       length: 3,
       child: Column(
         children: <Widget>[
-          const TabBar(tabs: <Tab>[Tab(text: 'Details'), Tab(text: 'Units'), Tab(text: 'Occupants')]),
+          const PTabBar(tabs: <Tab>[Tab(text: 'Details'), Tab(text: 'Units'), Tab(text: 'Occupants')]),
           Expanded(
             child: TabBarView(
               children: <Widget>[
@@ -346,9 +346,7 @@ class _UnitDetailPageState extends ConsumerState<UnitDetailPage> {
       length: 7,
       child: Column(
         children: <Widget>[
-          const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+          const PTabBar(
             tabs: <Tab>[Tab(text: 'Details'), Tab(text: 'Occupancy'), Tab(text: 'Rent'), Tab(text: 'Meters'), Tab(text: 'Bills'), Tab(text: 'Maintenance'), Tab(text: 'Inspections')],
           ),
           Expanded(

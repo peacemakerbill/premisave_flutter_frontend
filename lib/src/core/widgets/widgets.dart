@@ -7,6 +7,7 @@ export 'icon_badge.dart';
 export 'layout.dart';
 export 'p_button.dart';
 export 'p_scaffold.dart';
+export 'p_tab_bar.dart';
 export 'p_text_field.dart';
 export 'popup.dart';
 export 'relative_time.dart';

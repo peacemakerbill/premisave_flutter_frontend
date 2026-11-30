@@ -29,7 +29,7 @@ class StatusInsightsScreen extends ConsumerWidget {
           length: 4,
           child: Column(
             children: <Widget>[
-              TabBar(
+              PTabBar(
                 tabs: <Widget>[
                   Tab(text: 'Views ${i.viewers.length}'),
                   Tab(text: 'Likes ${i.likers.length}'),

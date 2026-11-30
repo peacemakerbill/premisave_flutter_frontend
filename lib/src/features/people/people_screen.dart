@@ -27,9 +27,7 @@ class PeopleScreen extends StatelessWidget {
             ContentWidth(
               child: Align(alignment: Alignment.centerLeft, child: PageTitle('People', subtitle: 'Find, follow and review members.')),
             ),
-            TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
+            PTabBar(
               tabs: <Widget>[
                 Tab(text: 'Discover'),
                 Tab(text: 'Following'),

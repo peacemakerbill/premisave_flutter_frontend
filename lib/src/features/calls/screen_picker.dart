@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc show desktopCapturer, DesktopCapturerSource, SourceType;
 
+import '../../core/widgets/p_tab_bar.dart';
 import 'call_widgets.dart';
 
 /// On Linux, Windows and macOS the app lists the screens and windows itself. Returns the id of the one picked,
@@ -88,7 +89,7 @@ class _ScreenPickerDialogState extends State<_ScreenPickerDialog> with SingleTic
                 ],
               ),
             ),
-            TabBar(
+            PTabBar(
               controller: _tabs,
               labelColor: CallColors.text,
               unselectedLabelColor: CallColors.muted,

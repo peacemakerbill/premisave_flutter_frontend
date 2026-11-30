@@ -61,9 +61,7 @@ class HubPage extends StatelessWidget {
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             actions: actions,
-            bottom: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
+            bottom: PTabBar(
               dividerColor: context.borderColor,
               labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
