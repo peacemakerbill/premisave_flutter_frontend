@@ -710,7 +710,15 @@ class _StatusState extends ConsumerState<_Status> {
   bool _busy = false;
 
   Future<void> _withdraw() async {
-    final ok = await confirmDialog(context, title: 'Withdraw your application?', message: 'You can change it and send it again afterwards.', confirmLabel: 'Withdraw', danger: true);
+    final ok = await confirmTwice(
+      context,
+      title: 'Withdraw your application?',
+      message: 'The reviewers will stop looking at it. You can change it and send it again afterwards.',
+      confirmLabel: 'Withdraw',
+      finalTitle: 'Are you sure?',
+      finalMessage: 'Your application leaves review right now and you will have to send it again to be considered.',
+      finalLabel: 'Yes, withdraw it',
+    );
     if (!ok) return;
     setState(() => _busy = true);
     try {

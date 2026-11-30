@@ -72,7 +72,15 @@ class _ApplicationHubScreenState extends ConsumerState<ApplicationHubScreen> {
       label: 'Reason (optional)',
       confirmLabel: 'Withdraw',
     );
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
+    final sure = await confirmDialog(
+      context,
+      title: 'Are you sure?',
+      message: 'Your application is closed right now and leaves review. To be considered again you will need to apply again.',
+      confirmLabel: 'Yes, withdraw it',
+      danger: true,
+    );
+    if (!sure) return;
     await _run(() => ref.read(applicationRepositoryProvider).withdraw(a.id, reason: reason), done: 'Application withdrawn');
   }
 

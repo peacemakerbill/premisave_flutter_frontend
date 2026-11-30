@@ -66,6 +66,22 @@ Future<bool> confirmDialog(
   return result ?? false;
 }
 
+/// Asks twice before something that is hard to take back. The first box says what will happen, the second asks for a
+/// last yes. Returns true only when both are accepted.
+Future<bool> confirmTwice(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String finalTitle,
+  required String finalMessage,
+  String confirmLabel = 'Continue',
+  String finalLabel = 'Yes, go ahead',
+}) async {
+  final first = await confirmDialog(context, title: title, message: message, confirmLabel: confirmLabel, danger: true);
+  if (!first || !context.mounted) return false;
+  return confirmDialog(context, title: finalTitle, message: finalMessage, confirmLabel: finalLabel, danger: true);
+}
+
 /// Asks for a line of text (a reason, a note). Returns null when cancelled.
 Future<String?> promptDialog(
   BuildContext context, {
