@@ -36,13 +36,17 @@ class _Row {
   const _Row.day(this.day)
       : message = null,
         gap = 0,
-        showName = false;
-  const _Row.message(this.message, {this.gap = 8, this.showName = false}) : day = null;
+        showName = false,
+        showAvatar = false;
+  const _Row.message(this.message, {this.gap = 8, this.showName = false, this.showAvatar = false}) : day = null;
 
   final DateTime? day;
   final MMessage? message;
   final double gap;
   final bool showName;
+
+  /// The first message of a run from one person carries their picture, in any chat.
+  final bool showAvatar;
 }
 
 class _ConversationPaneState extends ConsumerState<ConversationPane> with WidgetsBindingObserver {
@@ -105,10 +109,11 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
   /// The profile pictures of the people in a group chat, to show beside their messages.
   Map<String, String> _photoById = <String, String>{};
 
-  List<String> _mentionNamesOf(MMessage m) => <String>[
-        if (m.mentionAll) 'all',
+  /// The people tagged in [m], with their pictures, so the tags can show them and open their profile.
+  List<MentionedPerson> _mentionsOf(MMessage m) => <MentionedPerson>[
+        if (m.mentionAll) const MentionedPerson.everyone(),
         for (final id in m.mentionedUserIds)
-          if ((_mentionNameById[id] ?? '').isNotEmpty) _mentionNameById[id]!,
+          if ((_mentionNameById[id] ?? '').isNotEmpty) MentionedPerson(id: id, name: _mentionNameById[id]!, photo: _photoById[id]),
       ];
 
   void _send(String text, List<String> mentions, bool mentionAll) {
@@ -326,7 +331,7 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
     for (final m in messages) {
       if (prev == null || !sameDay(prev.createdAt, m.createdAt)) rows.add(_Row.day(m.createdAt));
       final sameRun = prev != null && sameDay(prev.createdAt, m.createdAt) && prev.senderId == m.senderId && m.createdAt.difference(prev.createdAt).inMinutes < 5;
-      rows.add(_Row.message(m, gap: sameRun ? 2 : 10, showName: group && m.senderId != myId && !sameRun));
+      rows.add(_Row.message(m, gap: sameRun ? 2 : 10, showName: group && m.senderId != myId && !sameRun, showAvatar: !sameRun));
       prev = m;
     }
     return rows;
@@ -365,6 +370,8 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
     List<MentionTarget> mentionTargets = const <MentionTarget>[];
     _mentionNameById = <String, String>{if (s.me != null) s.me!.id: s.me!.name};
     _photoById = <String, String>{};
+    final myPhoto = s.me?.profilePictureUrl;
+    if (s.me != null && myPhoto != null && myPhoto.isNotEmpty) _photoById[s.me!.id] = myPhoto;
     if (chat.isGroup && chat.groupId != null) {
       final g = ref.watch(groupDetailsProvider(chat.groupId ?? '')).valueOrNull;
       if (g != null) {
@@ -382,6 +389,8 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
     } else if (!chat.isGroup && chat.otherUser != null) {
       // In a private chat the only person who can be tagged is the other one.
       final o = chat.otherUser!;
+      final otherPhoto = o.profilePictureUrl;
+      if (o.id.isNotEmpty && otherPhoto != null && otherPhoto.isNotEmpty) _photoById[o.id] = otherPhoto;
       if (o.id.isNotEmpty && o.id != myId) {
         mentionTargets = <MentionTarget>[
           MentionTarget(id: o.id, name: o.name, photo: o.profilePictureUrl, username: o.username, email: o.email),
@@ -559,37 +568,41 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
           myId: myId,
           showName: row.showName,
           highlight: query,
-          mentionNames: _mentionNamesOf(m),
+          mentions: _mentionsOf(m),
           onLongPress: () => _showActions(m),
           onReact: (e) => _quickReact(m, e),
           onRetry: () => _controller.retry(m),
           onOpenInvite: (code) => context.push('/messages/join/${Uri.encodeComponent(code)}'),
           onOpenSender: chat.isGroup && !mine ? () => _openSender(m) : null,
         );
-        // In a group, the first message of a run from someone else has their picture beside it. Tapping it opens their
-        // profile. The messages after it keep the same space so the bubbles line up.
-        final Widget line = chat.isGroup && !mine
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  SizedBox(
-                    width: 36,
-                    child: row.showName
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: PersonAvatar(
-                              PersonRef(id: m.senderId, name: m.senderName, picture: _photoById[m.senderId] ?? m.senderProfilePic),
-                              size: 30,
-                              preview: true,
-                            ),
-                          )
-                        : null,
-                  ),
-                  Flexible(child: bubble),
-                ],
-              )
-            : bubble;
+        // The first message of a run has the sender's picture beside it, in groups and private chats, for you and for the
+        // others. Tapping it opens their profile. The messages after it keep the same space so the bubbles line up.
+        Widget pictureOf() {
+          final name = _mentionNameById[m.senderId] ?? m.senderName;
+          return PersonAvatar(
+            PersonRef(id: m.senderId, name: name, picture: _photoById[m.senderId] ?? m.senderProfilePic),
+            size: 30,
+            preview: true,
+          );
+        }
+
+        final Widget line = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (!mine)
+              SizedBox(
+                width: 36,
+                child: row.showAvatar ? Padding(padding: const EdgeInsets.only(top: 2), child: pictureOf()) : null,
+              ),
+            Flexible(child: bubble),
+            if (mine)
+              SizedBox(
+                width: 36,
+                child: row.showAvatar ? Padding(padding: const EdgeInsets.only(top: 2), child: Align(alignment: Alignment.topRight, child: pictureOf())) : null,
+              ),
+          ],
+        );
         return Padding(
           padding: EdgeInsets.only(top: row.gap),
           child: Align(

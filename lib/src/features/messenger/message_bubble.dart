@@ -10,7 +10,25 @@ import '../../data/models/messenger_models.dart';
 import 'file_preview.dart';
 import 'file_viewer_screen.dart';
 import '../calls/call_bubble.dart';
+import '../shared/person_widgets.dart' show PersonAvatar, PersonRef, showPersonPreviewFrom;
 import 'messenger_common.dart';
+
+/// Someone tagged in a message: their id, their name as it is written after the @ and their picture. [isAll] is the @all tag,
+/// which names everyone in a group and has no profile to open.
+class MentionedPerson {
+  const MentionedPerson({this.id = '', required this.name, this.photo, this.isAll = false});
+
+  const MentionedPerson.everyone()
+      : id = '',
+        name = 'all',
+        photo = null,
+        isAll = true;
+
+  final String id;
+  final String name;
+  final String? photo;
+  final bool isAll;
+}
 
 /// One message as a bubble: reply preview, text or file, reactions, time and delivery ticks.
 class MessageBubble extends StatelessWidget {
@@ -28,11 +46,11 @@ class MessageBubble extends StatelessWidget {
     this.onOpenInvite,
     this.onOpenSender,
     this.highlight = '',
-    this.mentionNames = const <String>[],
+    this.mentions = const <MentionedPerson>[],
   });
 
-  /// The names of the people tagged in this message (and "all" for @all), so their @tags can be marked.
-  final List<String> mentionNames;
+  /// The people tagged in this message, so their @tags show a small picture and open their profile when tapped.
+  final List<MentionedPerson> mentions;
 
   final MMessage message;
   final bool mine;
@@ -103,7 +121,7 @@ class MessageBubble extends StatelessWidget {
       if (m.content.trim().isNotEmpty) {
         children.add(Padding(
           padding: EdgeInsets.only(top: m.hasFile ? 6 : 0),
-          child: _RichText(text: m.content, color: fg, linkColor: mine ? pal.accentInk : pal.accent, highlight: highlight, onInvite: onOpenInvite, mentions: mentionNames),
+          child: _RichText(text: m.content, color: fg, linkColor: mine ? pal.accentInk : pal.accent, highlight: highlight, onInvite: onOpenInvite, mentions: mentions),
         ));
       }
     }
@@ -350,14 +368,14 @@ class _ProgressRing extends StatelessWidget {
 
 /// Message text with links you can tap, invite links that open the join screen, and the words being searched marked.
 class _RichText extends StatefulWidget {
-  const _RichText({required this.text, required this.color, required this.linkColor, this.highlight = '', this.onInvite, this.mentions = const <String>[]});
+  const _RichText({required this.text, required this.color, required this.linkColor, this.highlight = '', this.onInvite, this.mentions = const <MentionedPerson>[]});
 
   final String text;
   final Color color;
   final Color linkColor;
   final String highlight;
   final ValueChanged<String>? onInvite;
-  final List<String> mentions;
+  final List<MentionedPerson> mentions;
 
   @override
   State<_RichText> createState() => _RichTextState();
@@ -376,20 +394,33 @@ class _RichTextState extends State<_RichText> {
     super.dispose();
   }
 
-  /// Plain text with the @names of tagged people (and @all) in bold, in the link colour.
+  /// Plain text where each tagged person (and @all) becomes a small chip: their picture and @name, which opens their
+  /// profile when tapped.
   void _withMentions(String s, TextStyle base, List<InlineSpan> spans) {
-    final names = widget.mentions.where((n) => n.trim().isNotEmpty).map((n) => RegExp.escape(n.trim())).toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
-    if (names.isEmpty) {
+    final byName = <String, MentionedPerson>{};
+    for (final p in widget.mentions) {
+      final name = p.name.trim();
+      if (name.isNotEmpty) byName.putIfAbsent(name.toLowerCase(), () => p);
+    }
+    if (byName.isEmpty) {
       spans.add(TextSpan(text: s, style: base));
       return;
     }
-    final alternatives = names.join('|');
+    final alternatives = (byName.values.map((p) => RegExp.escape(p.name.trim())).toList()..sort((a, b) => b.length.compareTo(a.length))).join('|');
     final tag = RegExp('@(?:$alternatives)(?![\\p{L}\\p{N}])', caseSensitive: false, unicode: true);
     var i = 0;
     for (final m in tag.allMatches(s)) {
       if (m.start > i) spans.add(TextSpan(text: s.substring(i, m.start), style: base));
-      spans.add(TextSpan(text: m.group(0), style: base.copyWith(color: widget.linkColor, fontWeight: FontWeight.w700)));
+      final written = (m.group(0) ?? '').substring(1);
+      final person = byName[written.toLowerCase()];
+      if (person == null) {
+        spans.add(TextSpan(text: m.group(0), style: base.copyWith(color: widget.linkColor, fontWeight: FontWeight.w700)));
+      } else {
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: _MentionChip(person: person, label: '@$written', color: widget.linkColor, fontSize: base.fontSize ?? 15),
+        ));
+      }
       i = m.end;
     }
     if (i < s.length) spans.add(TextSpan(text: s.substring(i), style: base));
@@ -457,6 +488,49 @@ class _RichTextState extends State<_RichText> {
 
   @override
   Widget build(BuildContext context) => Text.rich(TextSpan(children: _spans()));
+}
+
+/// A tagged person inside a message: a very small picture and their @name on a soft pill. Tapping it opens their profile.
+class _MentionChip extends StatelessWidget {
+  const _MentionChip({required this.person, required this.label, required this.color, required this.fontSize});
+
+  final MentionedPerson person;
+  final String label;
+  final Color color;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = PersonRef(id: person.id, name: person.name, picture: person.photo);
+    final openable = !person.isAll && ref.isKnown;
+    final size = fontSize + 3;
+    final chip = Container(
+      margin: const EdgeInsets.symmetric(vertical: 1),
+      padding: const EdgeInsets.fromLTRB(2, 1, 7, 1),
+      decoration: BoxDecoration(color: color.op(0.16), borderRadius: BorderRadius.circular(99)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (person.isAll)
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color.op(0.25)),
+              child: Icon(Icons.groups_rounded, size: size * 0.7, color: color),
+            )
+          else
+            PersonAvatar(ref, size: size, tappable: false),
+          const SizedBox(width: 4),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: fontSize - 0.5, fontWeight: FontWeight.w700, height: 1.15))),
+        ],
+      ),
+    );
+    if (!openable) return chip;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => showPersonPreviewFrom(context, ref), child: chip),
+    );
+  }
 }
 
 /// The invite code when [link] is a group invite link, otherwise null.
