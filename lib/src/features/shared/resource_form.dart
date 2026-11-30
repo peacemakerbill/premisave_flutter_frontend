@@ -11,6 +11,8 @@ import '../places/country_field.dart';
 import 'phone_owner_check.dart';
 import 'service_widgets.dart';
 
+export 'phone_owner_check.dart' show OwnerIs;
+
 /// The kinds of input a [FieldSpec] can ask for.
 enum FieldKind {
   text,
@@ -105,6 +107,7 @@ class FieldSpec {
     this.searcher,
     this.resolve,
     this.verifyOwner = false,
+    this.ownerIs = OwnerIs.other,
   });
 
   final String key;
@@ -113,6 +116,10 @@ class FieldSpec {
 
   /// For [FieldKind.phone]: a "Verify name" button under the box shows the name M-Pesa has registered on the number.
   final bool verifyOwner;
+
+  /// Whose number the box is for. [OwnerIs.you] compares the name with the person's account name, [OwnerIs.other] with a
+  /// name they may type.
+  final OwnerIs ownerIs;
   final bool required;
   final String? helper;
   final String? hint;
@@ -521,7 +528,7 @@ class _ResourceFormState extends State<ResourceForm> {
                           : null,
         );
         if (f.kind == FieldKind.phone && f.verifyOwner) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[box, PhoneOwnerCheck(controller: _text[f.key]!)]);
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[box, PhoneOwnerCheck(controller: _text[f.key]!, ownerIs: f.ownerIs)]);
         }
         return box;
       case FieldKind.date:

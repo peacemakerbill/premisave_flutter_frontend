@@ -4,7 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../state/providers.dart';
+import '../../state/session_controller.dart';
+import 'name_match.dart';
 import 'resource_view.dart';
+
+/// Whose number a box is for, which decides what the answer is compared with.
+enum OwnerIs {
+  /// The person's own number: the answer is compared with the name on their account.
+  you,
+
+  /// Someone else's number, such as a payout: the person may type the name they expect, and the answer is compared with that.
+  other,
+}
 
 /// A "Verify name" button for a box where someone types an M-Pesa number. It asks Safaricom (B2C Hakikisha) for the name
 /// registered on the number and shows it, partly hidden by Safaricom for the owner's privacy, so a number is confirmed
@@ -12,10 +23,14 @@ import 'resource_view.dart';
 ///
 /// It reads the box through [controller], so it works under any text box, and it forgets the answer as soon as the
 /// number changes.
+///
+/// Safaricom hides most of the name, so the full name is never shown. Instead the answer is compared with a name the
+/// person knows: their own account name for [OwnerIs.you], or a name they type for [OwnerIs.other].
 class PhoneOwnerCheck extends ConsumerStatefulWidget {
-  const PhoneOwnerCheck({super.key, required this.controller});
+  const PhoneOwnerCheck({super.key, required this.controller, this.ownerIs = OwnerIs.other});
 
   final TextEditingController controller;
+  final OwnerIs ownerIs;
 
   @override
   ConsumerState<PhoneOwnerCheck> createState() => _PhoneOwnerCheckState();
@@ -26,11 +41,17 @@ class _PhoneOwnerCheckState extends ConsumerState<PhoneOwnerCheck> {
   Json? _answer;
   String? _problem;
   String _checked = '';
+  final TextEditingController _expected = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_changed);
+    _expected.addListener(_typed);
+  }
+
+  void _typed() {
+    if (_answer != null && mounted) setState(() {});
   }
 
   @override
@@ -45,6 +66,7 @@ class _PhoneOwnerCheckState extends ConsumerState<PhoneOwnerCheck> {
   @override
   void dispose() {
     widget.controller.removeListener(_changed);
+    _expected.dispose();
     super.dispose();
   }
 
@@ -91,10 +113,55 @@ class _PhoneOwnerCheckState extends ConsumerState<PhoneOwnerCheck> {
     }
   }
 
+  /// The name on the signed in account, written out.
+  String _accountName() {
+    final u = ref.read(sessionProvider).user;
+    if (u == null) return '';
+    return <String>[u.firstName, u.middleName, u.lastName].where((p) => p.trim().isNotEmpty).join(' ');
+  }
+
+  /// How the answer compares with the name the person knows. Null when there is nothing to compare with.
+  Widget? _comparison(BuildContext context, Json answer) {
+    final String known = widget.ownerIs == OwnerIs.you ? _accountName() : _expected.text.trim();
+    if (known.isEmpty) return null;
+    final fits = nameFitsMasked(
+      known,
+      first: pick(answer, <String>['firstName']),
+      middle: pick(answer, <String>['middleName']),
+      last: pick(answer, <String>['lastName']),
+    );
+    final String text;
+    if (widget.ownerIs == OwnerIs.you) {
+      text = fits ? 'Matches the name on your account.' : 'Does not match the name on your account ($known). Check that this number is yours.';
+    } else {
+      text = fits ? 'Fits the name you typed.' : 'Does not fit the name you typed. Check the number before you continue.';
+    }
+    final color = fits ? Brand.success : Brand.warning;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.op(0.12),
+        borderRadius: BorderRadius.circular(context.radius(12)),
+        border: Border.all(color: color.op(0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(fits ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600))),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final answer = _answer;
     final problem = _problem;
+    final comparison = answer == null ? null : _comparison(context, answer);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -114,7 +181,21 @@ class _PhoneOwnerCheckState extends ConsumerState<PhoneOwnerCheck> {
                 Expanded(child: Text('Shows the name M-Pesa has for this number.', style: TextStyle(fontSize: 12, color: context.mutedColor))),
               ],
             ),
-          if (answer != null) _Found(answer: answer, onAgain: _busy ? null : _check),
+          if (widget.ownerIs == OwnerIs.other)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: TextField(
+                controller: _expected,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Name of the owner (optional)',
+                  helperText: 'Type who you expect it to be and you will be told if it fits.',
+                  isDense: true,
+                ),
+              ),
+            ),
+          if (answer != null) Padding(padding: EdgeInsets.only(top: widget.ownerIs == OwnerIs.other ? 10 : 0), child: _Found(answer: answer, onAgain: _busy ? null : _check)),
+          if (comparison != null) comparison,
           if (problem != null)
             Container(
               width: double.infinity,

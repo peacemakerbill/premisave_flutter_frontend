@@ -130,7 +130,7 @@ class MoneyFlows {
             MoneyOption(Icons.phone_iphone_rounded, 'M-Pesa', 'A prompt comes to your phone', () => flow(
                   title: 'Deposit with M-Pesa',
                   subtitle: 'Leave the phone empty to use the number saved on your wallet.',
-                  fields: <FieldSpec>[_kesField, const FieldSpec('phoneNumber', 'M-Pesa phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true)],
+                  fields: <FieldSpec>[_kesField, const FieldSpec('phoneNumber', 'M-Pesa phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true, ownerIs: OwnerIs.you)],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'MPESA'}),
                 )),
             MoneyOption(Icons.storefront_outlined, 'M-Pesa till', 'Pay from a business till with Express Checkout', () => flow(

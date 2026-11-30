@@ -356,7 +356,7 @@ class _WalletSettingsTabState extends ConsumerState<WalletSettingsTab> {
                       onTap: () => _edit(
                         title: 'M-Pesa number',
                         subtitle: 'Used for deposits when you do not type a number, and for withdrawals to M-Pesa.',
-                        field: const FieldSpec('mpesaPhoneNumber', 'M-Pesa phone', kind: FieldKind.phone, required: true, hint: '2547...', verifyOwner: true),
+                        field: const FieldSpec('mpesaPhoneNumber', 'M-Pesa phone', kind: FieldKind.phone, required: true, hint: '2547...', verifyOwner: true, ownerIs: OwnerIs.you),
                         current: mpesa.isEmpty ? null : mpesa,
                         save: _repo.updateMpesaPhone,
                         done: 'M-Pesa number saved',
@@ -369,7 +369,7 @@ class _WalletSettingsTabState extends ConsumerState<WalletSettingsTab> {
                       onTap: () => _edit(
                         title: 'Pochi la Biashara number',
                         subtitle: 'Used for payments to your Pochi account. Make sure a Pochi la Biashara account has been created for this number before you add it.',
-                        field: const FieldSpec('pochiPhoneNumber', 'Pochi phone', kind: FieldKind.phone, required: true, hint: '2547...', verifyOwner: true),
+                        field: const FieldSpec('pochiPhoneNumber', 'Pochi phone', kind: FieldKind.phone, required: true, hint: '2547...', verifyOwner: true, ownerIs: OwnerIs.you),
                         current: pochi.isEmpty ? null : pochi,
                         save: _repo.updatePochiPhone,
                         done: 'Pochi number saved',
