@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../core/network/api_client.dart';
@@ -253,6 +254,41 @@ class WalletRepository {
 
   Future<List<Map<String, dynamic>>> merchantNumbers() async => rows(await _api.get('/wallet/merchant-numbers'));
 
+  // Merchant applications the wallet owner starts and fills in from the app.
+
+  /// Starts an application. It opens as a draft, to be completed and submitted.
+  Future<Map<String, dynamic>> startMerchantApplication(Map<String, dynamic> body) async =>
+      unwrapMap(await _api.post('/wallet/merchant-applications', body: compact(body)));
+
+  /// The application as its owner wrote it, with what is still missing. Only for applications started in the app.
+  Future<Map<String, dynamic>> merchantApplicationForm(String id) async =>
+      unwrapMap(await _api.get('/wallet/merchant-applications/${Uri.encodeComponent(id)}/form'));
+
+  Future<Map<String, dynamic>> saveMerchantApplicationForm(String id, Map<String, dynamic> form) async =>
+      unwrapMap(await _api.put('/wallet/merchant-applications/${Uri.encodeComponent(id)}/form', body: form));
+
+  /// Attaches a PDF, PNG or JPEG. [type] says what it is, for example BUSINESS_REGISTRATION.
+  Future<Map<String, dynamic>> uploadMerchantApplicationDocument(
+    String id, {
+    required String type,
+    required String fileName,
+    required String contentType,
+    required Uint8List bytes,
+  }) async =>
+      unwrapMap(await _api.post('/wallet/merchant-applications/${Uri.encodeComponent(id)}/documents', body: <String, dynamic>{
+        'type': type,
+        'fileName': fileName,
+        'contentType': contentType,
+        'contentBase64': base64Encode(bytes),
+      }));
+
+  Future<void> removeMerchantApplicationDocument(String id, String documentId) =>
+      _api.delete('/wallet/merchant-applications/${Uri.encodeComponent(id)}/documents/${Uri.encodeComponent(documentId)}');
+
+  Future<Map<String, dynamic>> submitMerchantApplication(String id, {String? message, List<Map<String, dynamic>>? responses}) async =>
+      unwrapMap(await _api.post('/wallet/merchant-applications/${Uri.encodeComponent(id)}/submit',
+          body: compact(<String, dynamic>{'message': message, 'responses': responses})));
+
   // Merchant application review for Admin, Finance and Operations staff.
 
   static String _app(String id) => '/admin/merchant-applications/${Uri.encodeComponent(id)}';
@@ -291,6 +327,10 @@ class WalletRepository {
 
   Future<List<Map<String, dynamic>>> searchWallets(String query) async =>
       rows(await _api.get('/admin/wallet/wallets/search', query: <String, dynamic>{'query': query}));
+
+  /// The name M-Pesa has registered on a phone number, partly hidden by Safaricom. [found] says whether one came back.
+  Future<Map<String, dynamic>> checkPhoneOwner(String phone) async =>
+      unwrapMap(await _api.post('/wallet/phone-owner/check', body: <String, dynamic>{'phoneNumber': phone}));
 
   Future<Map<String, dynamic>> adminWallet(String userId) async =>
       unwrapMap(await _api.get('/admin/wallet/wallets/${Uri.encodeComponent(userId)}'));

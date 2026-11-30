@@ -7,6 +7,7 @@ import '../../core/utils/money.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import 'merchant_application_view.dart';
+import 'merchant_apply.dart';
 import '../shared/resource_view.dart';
 
 export 'linked_accounts.dart' show LinkedAccountsTab;
@@ -101,12 +102,24 @@ class _ConsentsTabState extends ConsumerState<ConsentsTab> {
   }
 }
 
-/// Business applications for payment accepting and the merchant numbers that came out of them.
-class MerchantTab extends ConsumerWidget {
+/// Business applications for payment accepting and the merchant numbers that came out of them. A person can start an
+/// application here, finish it and submit it, the same as from the Developers portal.
+class MerchantTab extends ConsumerStatefulWidget {
   const MerchantTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MerchantTab> createState() => _MerchantTabState();
+}
+
+class _MerchantTabState extends ConsumerState<MerchantTab> {
+  int _refresh = 0;
+
+  void _changed() {
+    if (mounted) setState(() => _refresh++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final repo = ref.read(walletRepositoryProvider);
     return DefaultTabController(
       length: 2,
@@ -118,22 +131,44 @@ class MerchantTab extends ConsumerWidget {
               children: <Widget>[
                 ResourceSection(
                   load: repo.merchantApplications,
-                  detail: (m) => repo.merchantApplication(pick(m, <String>['applicationId', 'id'])),
-                  intro: 'Applications to accept payments. Start one from the Developers portal.',
+                  refreshKey: _refresh,
+                  detail: (m) => loadMerchantApplication(repo, m),
+                  intro: 'Apply for a merchant number to accept payments. Once an application is approved its merchant number shows on its card.',
                   emptyTitle: 'No applications',
+                  emptyMessage: 'Start one to get a merchant number.',
                   emptyIcon: Icons.storefront_outlined,
+                  headerActions: <ItemAction>[applyForMerchantAction(repo, _changed)],
+                  itemActions: merchantApplicationActions(repo, _changed),
                   // The header shows the applicant, the files, the steps and the timeline, so the plain list leaves them out.
-                  hidden: const <String>{'applicant', 'applicantName', 'applicantEmail', 'applicantRole', 'submittedVia', 'documents', 'timeline', 'progress'},
+                  hidden: const <String>{
+                    'applicant',
+                    'applicantName',
+                    'applicantEmail',
+                    'applicantRole',
+                    'submittedVia',
+                    'documents',
+                    'timeline',
+                    'progress',
+                    'editable',
+                    'source',
+                    'requiredDocuments',
+                    'returnItems',
+                    'missing',
+                    'readyToSubmit',
+                    'productionStatus',
+                  },
                   row: RowView(
                     icon: Icons.storefront_outlined,
                     title: (m) => pick(m, <String>['businessName', 'tradingName', 'name'], 'Application'),
                     subtitle: (m) => <String>[sentence(pick(m, <String>['status'])), pick(m, <String>['country'])].where((e) => e.isNotEmpty).join(' - '),
                     status: (m) => pick(m, <String>['status']),
                     header: (context, m) => ApplicationHeader(m),
+                    card: merchantApplicationCard,
                   ),
                 ),
                 ResourceSection(
                   load: repo.merchantNumbers,
+                  refreshKey: _refresh,
                   emptyTitle: 'No merchant numbers',
                   emptyIcon: Icons.pin_outlined,
                   row: RowView(

@@ -132,6 +132,17 @@ Future<String> fileStoreSaveBytes({
   }
 }
 
+/// Opens the system save window and writes [bytes] where the person chooses, under the name they type. Returns the path,
+/// or null when they cancel.
+Future<String?> fileStoreSaveAs({required Uint8List bytes, required String fileName, String? mimeType}) async {
+  final choice = await chooseSaveLocation(fileName: fileName, bytes: bytes);
+  if (choice == null) return null;
+  if (!choice.written) {
+    await File(choice.path).writeAsBytes(bytes, flush: true);
+  }
+  return choice.path;
+}
+
 Future<bool> fileStoreExists(String path) async {
   try {
     return await File(path).exists();

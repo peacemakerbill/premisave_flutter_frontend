@@ -8,6 +8,7 @@ import '../../data/models/country.dart';
 import '../../data/models/place.dart';
 import '../places/address_search_field.dart';
 import '../places/country_field.dart';
+import 'phone_owner_check.dart';
 import 'service_widgets.dart';
 
 /// The kinds of input a [FieldSpec] can ask for.
@@ -103,11 +104,15 @@ class FieldSpec {
     this.onPicked,
     this.searcher,
     this.resolve,
+    this.verifyOwner = false,
   });
 
   final String key;
   final String label;
   final FieldKind kind;
+
+  /// For [FieldKind.phone]: a "Verify name" button under the box shows the name M-Pesa has registered on the number.
+  final bool verifyOwner;
   final bool required;
   final String? helper;
   final String? hint;
@@ -494,7 +499,7 @@ class _ResourceFormState extends State<ResourceForm> {
       case FieldKind.number:
       case FieldKind.integer:
         final numeric = f.kind == FieldKind.number || f.kind == FieldKind.integer;
-        return PTextField(
+        final box = PTextField(
           label: f.label,
           controller: _text[f.key],
           optional: optional,
@@ -515,6 +520,10 @@ class _ResourceFormState extends State<ResourceForm> {
                           ? TextInputType.multiline
                           : null,
         );
+        if (f.kind == FieldKind.phone && f.verifyOwner) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[box, PhoneOwnerCheck(controller: _text[f.key]!)]);
+        }
+        return box;
       case FieldKind.date:
         return PDateField(
           label: f.label,

@@ -352,7 +352,7 @@ class _MpesaView extends ConsumerWidget {
         context,
         title: title,
         subtitle: 'Use the number registered with the mobile money service, with its country code.',
-        fields: const <FieldSpec>[FieldSpec('phone', 'Phone number', kind: FieldKind.phone, required: true)],
+        fields: const <FieldSpec>[FieldSpec('phone', 'Phone number', kind: FieldKind.phone, required: true, verifyOwner: true)],
         initial: <String, dynamic>{'phone': current},
         onSubmit: (b) => save((b['phone'] as String).trim()),
       );

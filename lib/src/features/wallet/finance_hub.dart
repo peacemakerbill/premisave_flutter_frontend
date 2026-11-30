@@ -766,7 +766,7 @@ class _MpesaOperationsTabState extends ConsumerState<MpesaOperationsTab> {
           Icons.storefront_outlined,
           title: 'Pay to Pochi la Biashara',
           fields: const <FieldSpec>[
-            FieldSpec('phoneNumber', 'Pochi phone', kind: FieldKind.phone, required: true),
+            FieldSpec('phoneNumber', 'Pochi phone', kind: FieldKind.phone, required: true, verifyOwner: true),
             FieldSpec('amount', 'Amount', kind: FieldKind.number, required: true),
             FieldSpec('remarks', 'Note'),
             FieldSpec('occasion', 'Occasion'),

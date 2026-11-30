@@ -15,7 +15,6 @@ import '../../core/files/file_store.dart';
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/widgets/widgets.dart';
-import '../../state/file_downloads.dart';
 import 'export_theme_preview.dart';
 import 'service_widgets.dart';
 
@@ -85,6 +84,10 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   String? _savedPath;
   String? _savedName;
 
+  /// The file as made, kept so a cancelled save window can be opened again without making it twice.
+  ExportFile? _built;
+  final TextEditingController _fileName = TextEditingController();
+
   final TextEditingController _organization = TextEditingController();
   final TextEditingController _tagline = TextEditingController();
   final TextEditingController _contact = TextEditingController();
@@ -125,6 +128,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     _footer.dispose();
     _preparedBy.dispose();
     _watermark.dispose();
+    _fileName.dispose();
     super.dispose();
   }
 
@@ -198,19 +202,46 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
       } catch (_) {
         file = await buildExport(job.table, job.options);
       }
-      final folder = kIsWeb ? '' : await ref.read(fileSettingsProvider.notifier).folderFor(FileCategory.documents);
-      final saved = await fileStoreSaveBytes(bytes: file.bytes, fileName: file.name, folder: folder, mimeType: file.mime);
+      _built = file;
+      await _saveBuilt();
       await p.save();
-      if (!mounted) return;
-      setState(() {
-        _savedPath = saved;
-        _savedName = file.name;
-      });
     } catch (e) {
       if (mounted) showToast(context, 'Could not make the file: $e', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The name to save under: what the person typed, with the file's ending added when they left it off, or the suggested name.
+  String _nameFor(ExportFile file) {
+    final typed = _fileName.text.trim();
+    if (typed.isEmpty) return file.name;
+    final ext = extensionOf(file.name);
+    final clean = safeFileName(typed);
+    return ext.isEmpty || extensionOf(clean) == ext ? clean : '$clean.$ext';
+  }
+
+  /// Opens the save window, where the person picks the folder and can type another name, and writes the file there.
+  Future<void> _saveBuilt() async {
+    final file = _built;
+    if (file == null) return;
+    final String? saved;
+    try {
+      saved = await fileStoreSaveAs(bytes: file.bytes, fileName: _nameFor(file), mimeType: file.mime);
+    } catch (e) {
+      if (mounted) showToast(context, 'Could not save the file: $e', error: true);
+      return;
+    }
+    if (!mounted) return;
+    if (saved == null) {
+      showToast(context, 'Nothing was saved. Press Save to choose where to put it.');
+      setState(() => _savedPath = null);
+      return;
+    }
+    setState(() {
+      _savedPath = saved;
+      _savedName = _nameFor(file);
+    });
   }
 
   Future<void> _pickLogo() async {
@@ -429,8 +460,28 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         const SizedBox(height: 14),
         Text('${_table.rows.length} ${_table.rows.length == 1 ? 'row' : 'rows'} will be exported.', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
         const SizedBox(height: 12),
+        TextField(
+          controller: _fileName,
+          decoration: InputDecoration(
+            labelText: 'File name',
+            hintText: 'Leave empty to use the suggested name',
+            helperText: kIsWeb ? 'You can also change it in the window that opens to choose where to save.' : 'A window opens next, to choose the folder and change the name again.',
+            prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded),
+          ),
+          textInputAction: TextInputAction.done,
+        ),
+        const SizedBox(height: 12),
         if (_savedName != null && _savedPath != null) _Saved(name: _savedName!, path: _savedPath!),
         PButton(label: _busy ? 'Making the file' : 'Export as ${p.format.label}', icon: Icons.file_download_outlined, expand: true, loading: _busy, onPressed: _export),
+        if (_built != null && !_busy)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextButton.icon(
+              onPressed: _saveBuilt,
+              icon: const Icon(Icons.save_alt_rounded, size: 18),
+              label: Text(_savedPath == null ? 'Choose where to save' : 'Save another copy'),
+            ),
+          ),
       ],
     );
   }
@@ -632,7 +683,7 @@ class _Saved extends StatelessWidget {
   final String name;
   final String path;
 
-  bool get _inBrowser => path == 'browser';
+  bool get _inBrowser => kIsWeb;
 
   @override
   Widget build(BuildContext context) {
@@ -650,7 +701,7 @@ class _Saved extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(_inBrowser ? 'Downloaded' : 'Saved', style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(_inBrowser ? '$name is in your browser downloads.' : path, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
+                Text(_inBrowser ? (path == 'browser' ? '$name is in your browser downloads.' : 'Saved as $path.') : path, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
               ],
             ),
           ),
