@@ -78,7 +78,16 @@ class _BookingCardState extends ConsumerState<BookingCard> {
         cancelLabel: 'Keep it',
         danger: true,
       );
-      if (!ok) return;
+      if (!ok || !mounted) return;
+      final sure = await confirmDialog(
+        context,
+        title: 'Are you sure?',
+        message: 'The booking is cancelled straight away and this cannot be taken back.',
+        confirmLabel: 'Yes, cancel it',
+        cancelLabel: 'Keep it',
+        danger: true,
+      );
+      if (!sure) return;
       await repo.cancelBooking(b.id);
       ref.invalidate(myBookingsProvider);
       ref.invalidate(receivedBookingsProvider);

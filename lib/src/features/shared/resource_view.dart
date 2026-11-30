@@ -401,8 +401,12 @@ class ItemAction {
   final String? submitLabel;
 }
 
+/// An action that ends something: cancel, withdraw, decline, revoke or terminate. These ask twice before they go ahead.
+bool isCancellingAction(String label) => RegExp(r'^(cancel|withdraw|decline|revoke|terminate)\b', caseSensitive: false).hasMatch(label.trim());
+
 /// Runs an action. Returns true when something on the server changed, so the caller can reload.
 Future<bool> runItemAction(BuildContext context, ItemAction a, Json item) async {
+  final cancelling = isCancellingAction(a.label);
   final page = a.page;
   if (page != null) {
     final result = await Navigator.of(context).push<bool>(
@@ -413,6 +417,11 @@ Future<bool> runItemAction(BuildContext context, ItemAction a, Json item) async 
   final run = a.run;
   if (run == null) return false;
   if (a.fields.isNotEmpty) {
+    // The form is the second step: the first is a plain "are you sure" before it opens.
+    if (cancelling) {
+      final go = await confirmDialog(context, title: a.label, message: a.confirm ?? 'Do you want to ${a.label.toLowerCase()}?', confirmLabel: 'Continue', danger: true);
+      if (!go || !context.mounted) return false;
+    }
     final ok = await showResourceForm(
       context,
       title: a.title ?? a.label,
@@ -426,9 +435,20 @@ Future<bool> runItemAction(BuildContext context, ItemAction a, Json item) async 
     if (ok && context.mounted) showToast(context, a.done ?? 'Done');
     return ok;
   }
-  if (a.confirm != null) {
-    final yes = await confirmDialog(context, title: a.label, message: a.confirm!, confirmLabel: a.label, danger: a.danger);
-    if (!yes) return false;
+  if (a.confirm != null || cancelling) {
+    final message = a.confirm ?? 'Do you want to ${a.label.toLowerCase()}?';
+    final yes = cancelling
+        ? await confirmTwice(
+            context,
+            title: a.label,
+            message: message,
+            confirmLabel: 'Continue',
+            finalTitle: 'Are you sure?',
+            finalMessage: 'This takes effect straight away and cannot be taken back.',
+            finalLabel: 'Yes, ${a.label.toLowerCase()}',
+          )
+        : await confirmDialog(context, title: a.label, message: message, confirmLabel: a.label, danger: a.danger);
+    if (!yes || !context.mounted) return false;
   }
   try {
     await run(item, const <String, dynamic>{});

@@ -72,13 +72,17 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
   Future<void> _decline(JobModel j) async {
     final reason = await promptDialog(context, title: 'Decline this job?', label: 'Reason (optional)', confirmLabel: 'Decline');
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
+    final sure = await confirmDialog(context, title: 'Are you sure?', message: 'The customer is told you declined and the job closes.', confirmLabel: 'Yes, decline it', cancelLabel: 'Go back', danger: true);
+    if (!sure) return;
     await _run('decline', () => _repo.decline(j.id, reason: reason), done: 'Job declined');
   }
 
   Future<void> _cancel(JobModel j) async {
     final reason = await promptDialog(context, title: 'Cancel this job?', label: 'Reason (optional)', confirmLabel: 'Cancel job');
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
+    final sure = await confirmDialog(context, title: 'Are you sure?', message: 'The job closes straight away and the technician is told. This cannot be taken back.', confirmLabel: 'Yes, cancel the job', cancelLabel: 'Keep the job', danger: true);
+    if (!sure) return;
     await _run('cancel', () => _repo.cancel(j.id, reason: reason), done: 'Job cancelled');
   }
 
