@@ -6,6 +6,7 @@ export 'hero_action.dart';
 export 'icon_badge.dart';
 export 'layout.dart';
 export 'p_button.dart';
+export 'animated_hero.dart';
 export 'p_scaffold.dart';
 export 'p_tab_bar.dart';
 export 'p_text_field.dart';

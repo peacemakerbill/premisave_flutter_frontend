@@ -375,17 +375,10 @@ class _BalanceCard extends StatelessWidget {
     final account = _text(m, 'accountNumber');
     final opened = _when(m, 'createdAt');
     final hero = context.pal.hero;
-    return Container(
+    return AnimatedHeroCard(
+      color: hero,
+      radius: context.radius(22),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(context.radius(22)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[hero, Color.lerp(hero, Colors.black, 0.4) ?? hero],
-        ),
-        boxShadow: <BoxShadow>[BoxShadow(color: hero.op(0.28), blurRadius: 22, offset: const Offset(0, 10))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
