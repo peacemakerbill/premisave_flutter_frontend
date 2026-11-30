@@ -7,6 +7,7 @@ import '../../core/theme/brand.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/application_models.dart';
+import '../shared/document_uploader.dart' show PendingDocumentsBanner;
 
 Color statusTint(String? hex) => colorFromHex(hex, fallback: Brand.muted);
 
@@ -54,6 +55,10 @@ class ApplicationStatusPanel extends StatelessWidget {
                 Expanded(child: Text(app.nextStep!, style: TextStyle(fontSize: 13.5, height: 1.4, color: context.mutedColor))),
               ],
             ),
+          ],
+          if (!app.isFinal && app.readiness.pendingDocuments.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            PendingDocumentsBanner(labels: <String>[for (final r in app.readiness.pendingDocuments) r.label]),
           ],
           if (app.reviewTimeHint != null && (app.status == 'SUBMITTED' || app.status == 'PROCESSING')) ...<Widget>[
             const SizedBox(height: 8),

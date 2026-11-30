@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/files/file_chooser.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/utils/currencies.dart';
@@ -11,6 +10,8 @@ import '../../data/models/json_utils.dart';
 import '../../data/repositories/developer_repository.dart';
 import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import '../../state/providers.dart';
+import '../shared/business_documents.dart';
+import '../shared/document_uploader.dart';
 import '../shared/media_viewer.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
@@ -29,17 +30,6 @@ const Map<String, String> _businessTypes = <String, String>{
   'PARTNERSHIP': 'Partnership',
   'LIMITED_COMPANY': 'Limited company',
   'NGO': 'NGO',
-  'OTHER': 'Other',
-};
-
-const Map<String, String> _documentTypes = <String, String>{
-  'BUSINESS_REGISTRATION': 'Business registration',
-  'CERTIFICATE_OF_INCORPORATION': 'Certificate of incorporation',
-  'TAX_COMPLIANCE': 'Tax compliance',
-  'DIRECTOR_ID': 'Director ID',
-  'PROOF_OF_ADDRESS': 'Proof of address',
-  'BANK_STATEMENT': 'Bank statement',
-  'AUTHORISATION_LETTER': 'Authorisation letter',
   'OTHER': 'Other',
 };
 
@@ -62,7 +52,11 @@ class DeveloperBusinessesTab extends ConsumerWidget {
       row: RowView(
         icon: Icons.business_center_outlined,
         title: (m) => pick(m, <String>['name'], 'Business'),
-        subtitle: (m) => '${pick(m, <String>['country'])}  ${pick(m, <String>['merchantNumber'])}  ${pick(m, <String>['nextStep.message'])}'.trim(),
+        subtitle: (m) {
+          final base = '${pick(m, <String>['country'])}  ${pick(m, <String>['merchantNumber'])}  ${pick(m, <String>['nextStep.message'])}'.trim();
+          final pending = pendingDocumentTypes(asMap(m['application']));
+          return pending.isEmpty ? base : '$base  Documents needed: ${pendingDocumentWords(pending)}.'.trim();
+        },
         status: (m) => pick(m, <String>['application.status', 'status.production.status']),
       ),
       headerActions: <ItemAction>[
@@ -255,11 +249,11 @@ class _DeveloperBusinessPageState extends ConsumerState<DeveloperBusinessPage> {
         done: 'Director removed',
       ),
       ItemAction(
-        'Upload a document',
+        'Upload documents',
         Icons.upload_file_outlined,
-        title: 'Upload a document',
+        title: 'Documents',
         visible: editable,
-        page: (_) => _UploadDocumentPage(businessId: id),
+        page: (item) => _UploadDocumentPage(businessId: id, application: item, onChanged: _reload),
       ),
       ItemAction(
         'Submit',
@@ -272,7 +266,8 @@ class _DeveloperBusinessPageState extends ConsumerState<DeveloperBusinessPage> {
   }
 }
 
-class _DocumentsTab extends ConsumerWidget {
+/// The Documents tab: what is still needed, a card to choose each file, and the documents already in.
+class _DocumentsTab extends ConsumerStatefulWidget {
   const _DocumentsTab({required this.businessId, required this.refreshKey, required this.onChanged, required this.loader});
 
   final String businessId;
@@ -281,47 +276,104 @@ class _DocumentsTab extends ConsumerWidget {
   final Future<Json> Function() loader;
 
   @override
+  ConsumerState<_DocumentsTab> createState() => _DocumentsTabState();
+}
+
+class _DocumentsTabState extends ConsumerState<_DocumentsTab> {
+  Json? _application;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_DocumentsTab old) {
+    super.didUpdateWidget(old);
+    if (old.refreshKey != widget.refreshKey) _load();
+  }
+
+  /// Keeps showing what was loaded while a newer copy comes, so choosing files is never interrupted.
+  Future<void> _load() async {
+    try {
+      final a = await widget.loader();
+      if (!mounted) return;
+      setState(() {
+        _application = a;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _application;
+    if (a == null) {
+      return _error != null ? ErrorState(error: _error!, onRetry: _load) : const SkeletonList();
+    }
+    return _BusinessDocuments(businessId: widget.businessId, application: a, onChanged: widget.onChanged);
+  }
+}
+
+/// The checklist and uploader of a business application, shared by the Documents tab and the upload page.
+class _BusinessDocuments extends ConsumerWidget {
+  const _BusinessDocuments({required this.businessId, required this.application, required this.onChanged, this.onDone});
+
+  final String businessId;
+  final Json application;
+  final VoidCallback onChanged;
+  final VoidCallback? onDone;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(developerRepositoryProvider);
-    return ResourceSection(
-      refreshKey: refreshKey,
-      load: () async => listOf((await loader())['documents']),
-      intro: 'Files attached to the application. PDF, PNG or JPEG.',
-      emptyTitle: 'No documents yet',
-      emptyMessage: 'Upload the registration certificate, tax certificate and director IDs from the Application menu.',
-      emptyIcon: Icons.folder_open_outlined,
-      row: RowView(
-        icon: Icons.description_outlined,
-        title: (m) => sentence(pick(m, <String>['type'], 'Document')),
-        subtitle: (m) => pick(m, <String>['fileName']),
-        status: (m) => pick(m, <String>['verdict']),
-      ),
-      itemActions: <ItemAction>[
-        ItemAction(
-          'View',
-          Icons.visibility_outlined,
-          run: (m, _) async {
-            final documentId = pick(m, <String>['documentId']);
-            final type = pick(m, <String>['contentType']);
-            // Images zoom and PDFs scroll page by page in the same viewer the chat uses.
-            await openProtectedFile(
-              context,
-              key: 'business-doc:$businessId:$documentId',
-              name: pick(m, <String>['fileName'], 'Document'),
-              mime: type.isEmpty ? null : type,
-              load: () => repo.downloadApplicationDocument(businessId, documentId),
-            );
-          },
-        ),
-        ItemAction(
-          'Remove',
-          Icons.delete_outline_rounded,
-          danger: true,
-          confirm: 'The document is taken off the application.',
-          run: (m, _) => repo.removeApplicationDocument(businessId, pick(m, <String>['documentId'])),
-          done: 'Document removed',
-        ),
-      ],
+    final editable = const <String>{'DRAFT', 'RETURNED'}.contains(pick(application, <String>['status']));
+    final uploader = DocumentUploader(
+      title: 'Documents',
+      slots: editable ? businessDocumentSlots(application) : const <DocSlot>[],
+      files: businessDocumentFiles(application),
+      upload: (draft) async {
+        await repo.uploadApplicationDocument(
+          businessId,
+          LocalFile(name: draft.file.name, bytes: draft.file.bytes, path: draft.file.path, size: draft.file.size),
+          type: draft.choice.type,
+        );
+      },
+      onChanged: onChanged,
+      onDone: onDone,
+      // Images zoom and PDFs scroll page by page in the same viewer the chat uses.
+      onView: (f) {
+        final lower = f.name.toLowerCase();
+        openProtectedFile(
+          context,
+          key: 'business-doc:$businessId:${f.id}',
+          name: f.name,
+          mime: lower.endsWith('.pdf') ? 'application/pdf' : (lower.endsWith('.png') ? 'image/png' : 'image/jpeg'),
+          load: () => repo.downloadApplicationDocument(businessId, f.id),
+        );
+      },
+      onRemove: editable
+          ? (f) async {
+              final ok = await confirmDialog(context, title: 'Remove this document?', message: f.name, confirmLabel: 'Remove', danger: true);
+              if (!ok) return false;
+              try {
+                await repo.removeApplicationDocument(businessId, f.id);
+                return true;
+              } catch (e) {
+                if (context.mounted) showApiError(context, e);
+                return false;
+              }
+            }
+          : null,
+    );
+    return PageBody(
+      maxWidth: 640,
+      children: <Widget>[Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: uploader)],
     );
   }
 }
@@ -332,84 +384,16 @@ String formatBytesShort(int n) {
   return '${(n / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
-class _UploadDocumentPage extends ConsumerStatefulWidget {
-  const _UploadDocumentPage({required this.businessId});
+class _UploadDocumentPage extends StatelessWidget {
+  const _UploadDocumentPage({required this.businessId, required this.application, required this.onChanged});
 
   final String businessId;
-
-  @override
-  ConsumerState<_UploadDocumentPage> createState() => _UploadDocumentPageState();
-}
-
-class _UploadDocumentPageState extends ConsumerState<_UploadDocumentPage> {
-  String _type = 'BUSINESS_REGISTRATION';
-  ChosenFile? _file;
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _choose() async {
-    final picked = await chooseFiles(extensions: const <String>['pdf', 'png', 'jpg', 'jpeg'], withData: true);
-    if (picked.isNotEmpty) setState(() => _file = picked.first);
-  }
-
-  Future<void> _upload() async {
-    final f = _file;
-    if (f == null) {
-      setState(() => _error = 'Choose a file first.');
-      return;
-    }
-    if (f.size > 8 * 1024 * 1024) {
-      setState(() => _error = 'The file is over 8 MB. Choose a smaller one.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref.read(developerRepositoryProvider).uploadApplicationDocument(
-            widget.businessId,
-            LocalFile(name: f.name, bytes: f.bytes, path: f.path, size: f.size),
-            type: _type,
-          );
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-      showToast(context, 'Document uploaded');
-    } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  final Json application;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return PageBody(
-      maxWidth: 560,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              PSelectField<String>(
-                label: 'What is it?',
-                value: _type,
-                options: <PChoice<String>>[for (final e in _documentTypes.entries) PChoice<String>(e.key, e.value)],
-                onChanged: (v) => setState(() => _type = v ?? _type),
-              ),
-              const SizedBox(height: 14),
-              PButton(label: _file == null ? 'Choose a file' : _file!.name, icon: Icons.attach_file_rounded, kind: PButtonKind.outline, onPressed: _choose),
-              const SizedBox(height: 6),
-              Text('PDF, PNG or JPEG, up to 8 MB.', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
-              if (_error != null) ...<Widget>[const SizedBox(height: 12), InlineMessage(_error!, kind: MessageKind.error)],
-              const SizedBox(height: 18),
-              PButton(label: 'Upload', icon: Icons.cloud_upload_outlined, loading: _busy, onPressed: _upload),
-            ],
-          ),
-        ),
-      ],
-    );
+    return _BusinessDocuments(businessId: businessId, application: application, onChanged: onChanged, onDone: () => Navigator.of(context).pop(true));
   }
 }
 
@@ -466,9 +450,17 @@ class _SubmitPageState extends ConsumerState<_SubmitPage> {
     }
   }
 
+  /// "document:TAX_COMPLIANCE" becomes "Tax compliance document".
+  static String _missingLine(Json m) {
+    final field = pick(m, <String>['field']);
+    final issue = pick(m, <String>['issue']);
+    final label = field.startsWith('document:') ? '${businessDocumentLabel(field.substring(9))} document' : sentence(field);
+    return issue.isEmpty ? label : '$label: $issue';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final missing = stringList(widget.application['missing']);
+    final missing = <String>[for (final m in listOf(widget.application['missing'])) _missingLine(m)];
     return PageBody(
       maxWidth: 620,
       children: <Widget>[

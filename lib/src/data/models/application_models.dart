@@ -313,6 +313,11 @@ class Readiness {
   final List<FieldIssue> issues;
   final List<RequirementView> requirements;
 
+  /// Required documents that are not in yet, or that the reviewer wants again. A document that is in and waiting for a
+  /// review is not pending.
+  List<RequirementView> get pendingDocuments =>
+      requirements.where((r) => r.required && !r.verified && (r.stillNeeded.isNotEmpty || !r.uploaded || r.needsAttention)).toList();
+
   String? issueFor(String field) {
     for (final i in issues) {
       if (i.field == field) return i.message;

@@ -1,10 +1,7 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../../core/files/file_chooser.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/utils/formatters.dart';
@@ -15,6 +12,7 @@ import '../../state/data_providers.dart';
 import '../../state/providers.dart';
 import '../places/address_search_field.dart';
 import '../places/phone_field.dart';
+import '../shared/document_uploader.dart';
 import 'application_widgets.dart';
 
 class ApplicationWizardScreen extends ConsumerWidget {
@@ -139,16 +137,12 @@ class _WizardBodyState extends ConsumerState<_WizardBody> {
   late ApplicationDetail _app = widget.initial;
   int _step = 0;
   bool _saving = false;
-  bool _uploading = false;
   Map<String, String> _errors = <String, String>{};
   String? _banner;
 
   final Map<String, TextEditingController> _c = <String, TextEditingController>{};
   final Map<String, dynamic> _v = <String, dynamic>{};
 
-  final _docNumber = TextEditingController();
-  String? _docType;
-  DateTime? _docExpiry;
 
   AppMeta get _meta => widget.meta;
 
@@ -176,7 +170,6 @@ class _WizardBodyState extends ConsumerState<_WizardBody> {
     for (final c in _c.values) {
       c.dispose();
     }
-    _docNumber.dispose();
     super.dispose();
   }
 
@@ -524,165 +517,94 @@ class _WizardBodyState extends ConsumerState<_WizardBody> {
 
   // -------------------------------------------------------------- documents
 
-  Future<void> _upload({required bool camera}) async {
-    if (_docType == null) {
-      showToast(context, 'Choose the document type first', error: true);
-      return;
-    }
-    final limits = _meta.limits;
-    try {
-      List<int> bytes;
-      String name;
-      if (camera) {
-        final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 2400, imageQuality: 90);
-        if (x == null) return;
-        bytes = await x.readAsBytes();
-        name = x.name;
-      } else {
-        final exts = (limits.allowedExtensions.isEmpty ? <String>['pdf', 'jpg', 'jpeg', 'png'] : limits.allowedExtensions)
-            .map((e) => e.replaceAll('.', '').toLowerCase())
-            .toList();
-        final res = await chooseFiles(extensions: exts, withData: true);
-        if (res.isEmpty) return;
-        final f = res.first;
-        bytes = f.bytes ?? <int>[];
-        name = f.name;
-        if (bytes.isEmpty) throw ApiException('Could not read that file. Try another one.');
-      }
-      if (bytes.length > limits.maxFileSizeBytes) {
-        throw ApiException('That file is larger than ${limits.maxFileSizeLabel}.');
-      }
-      setState(() => _uploading = true);
-      final updated = await ref.read(applicationRepositoryProvider).uploadDocument(
-            _app.id,
-            type: _docType!,
-            bytes: bytes,
-            fileName: name,
-            documentNumber: _docNumber.text.trim(),
-            expiryDate: _docExpiry == null ? null : _iso(_docExpiry!),
-          );
-      if (!mounted) return;
-      setState(() {
-        _app = updated;
-        _docNumber.clear();
-        _docExpiry = null;
-      });
-      ref.invalidate(myApplicationProvider);
-      showToast(context, 'Document uploaded');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
+  static const Set<String> _idTypes = <String>{'GOVERNMENT_ID_FRONT', 'PASSPORT_BIO_PAGE', 'DRIVING_LICENCE'};
+
+  /// The documents the checklist asks for: one card for each requirement the server lists, then a card for extras.
+  List<DocSlot> _documentSlots() {
+    final all = <DocChoice>[for (final d in _meta.documentTypes) DocChoice(d.value, d.label)];
+    return <DocSlot>[
+      for (final r in _app.readiness.requirements)
+        DocSlot(
+          key: r.key,
+          label: r.label,
+          description: r.description,
+          required: r.required,
+          choices: r.stillNeeded.isEmpty ? all : <DocChoice>[for (final t in r.stillNeeded) DocChoice(t, _meta.documentType(t)?.label ?? sentence(t))],
+          done: (r.uploaded || r.verified) && r.stillNeeded.isEmpty && !r.needsAttention,
+          attention: r.needsAttention,
+          numberTypes: _idTypes,
+          choiceLabel: 'Which one will you upload?',
+          icon: r.key.toLowerCase().contains('id') ? Icons.badge_outlined : Icons.description_outlined,
+        ),
+      DocSlot(
+        key: 'another',
+        label: 'Another document',
+        description: 'Anything else that supports your application.',
+        choices: all,
+        required: false,
+        repeatable: true,
+        numberTypes: _idTypes,
+        icon: Icons.note_add_outlined,
+      ),
+    ];
   }
 
-  Future<void> _deleteDoc(DocumentView d) async {
-    final ok = await confirmDialog(context, title: 'Remove this document?', message: d.fileName, confirmLabel: 'Remove', danger: true);
-    if (!ok) return;
+  Future<void> _sendDocument(DocDraft d) async {
+    final updated = await ref.read(applicationRepositoryProvider).uploadDocument(
+          _app.id,
+          type: d.choice.type,
+          bytes: d.file.bytes ?? <int>[],
+          fileName: d.file.name,
+          documentNumber: d.number,
+          expiryDate: d.expiry == null ? null : _iso(d.expiry!),
+        );
+    if (!mounted) return;
+    setState(() => _app = updated);
+    ref.invalidate(myApplicationProvider);
+  }
+
+  Future<bool> _removeDocument(DocFile f) async {
+    final ok = await confirmDialog(context, title: 'Remove this document?', message: f.name, confirmLabel: 'Remove', danger: true);
+    if (!ok) return false;
     try {
-      final updated = await ref.read(applicationRepositoryProvider).deleteDocument(_app.id, d.id);
+      final updated = await ref.read(applicationRepositoryProvider).deleteDocument(_app.id, f.id);
       if (mounted) setState(() => _app = updated);
       ref.invalidate(myApplicationProvider);
+      return true;
     } catch (e) {
       if (mounted) showApiError(context, e);
+      return false;
     }
   }
 
   List<Widget> _stepDocuments() {
-    final reqs = _app.readiness.requirements;
-    final needsId = _docType == 'GOVERNMENT_ID_FRONT' || _docType == 'PASSPORT_BIO_PAGE' || _docType == 'DRIVING_LICENCE';
+    final limits = _meta.limits;
+    final extensions = (limits.allowedExtensions.isEmpty ? <String>['pdf', 'jpg', 'jpeg', 'png'] : limits.allowedExtensions).map((e) => e.replaceAll('.', '').toLowerCase()).toList();
     return <Widget>[
       const InlineMessage('Clear photos or scans work best. Files must be readable and not cropped.'),
       const SizedBox(height: 14),
-      for (final r in reqs) ...<Widget>[
-        PCard(
-          padding: const EdgeInsets.all(14),
-          borderColor: r.needsAttention ? Brand.danger.op(0.5) : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Icon(
-                    r.verified ? Icons.verified_rounded : (r.uploaded ? Icons.hourglass_top_rounded : Icons.radio_button_unchecked_rounded),
-                    size: 20,
-                    color: r.verified ? Brand.success : (r.needsAttention ? Brand.danger : (r.uploaded ? Brand.warning : context.mutedColor)),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(r.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5))),
-                  if (!r.required) const StatusPill('Optional', color: Brand.muted, dense: true),
-                ],
-              ),
-              if (r.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, left: 30), child: Text(r.description, style: TextStyle(fontSize: 12.5, height: 1.4, color: context.mutedColor))),
-              if (r.stillNeeded.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, left: 26),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: <Widget>[
-                      for (final t in r.stillNeeded)
-                        ActionChip(
-                          label: Text('Add ${_meta.documentType(t)?.label ?? sentence(t)}'),
-                          onPressed: () => setState(() => _docType = t),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-      ],
-      const SectionHeader('Add a document'),
-      PCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            PSelectField<String>(
-              label: 'Document type',
-              searchable: true,
-              options: <PChoice<String>>[for (final d in _meta.documentTypes) PChoice<String>(d.value, d.label, description: d.category)],
-              value: _docType,
-              onChanged: (v) => setState(() => _docType = v),
+      DocumentUploader(
+        slots: _documentSlots(),
+        files: <DocFile>[
+          for (final d in _app.documents)
+            DocFile(
+              id: d.id,
+              type: d.type,
+              typeLabel: d.typeLabel,
+              name: d.fileName,
+              sizeBytes: d.sizeBytes,
+              status: d.status,
+              reason: d.reviewReason,
+              note: (d.documentNumber ?? '').isEmpty ? null : 'Number ${d.documentNumber}',
             ),
-            if (_docType != null && _meta.documentType(_docType!) != null) Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_meta.documentType(_docType!)!.description, style: TextStyle(fontSize: 12.5, height: 1.4, color: context.mutedColor)),
-            ),
-            if (needsId) ...<Widget>[
-              const SizedBox(height: 14),
-              PTextField(label: 'Document number', controller: _docNumber, optional: true),
-              const SizedBox(height: 14),
-              PDateField(
-                label: 'Expiry date',
-                optional: true,
-                value: _docExpiry,
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 365 * 30)),
-                initialDate: DateTime.now().add(const Duration(days: 365)),
-                onChanged: (d) => setState(() => _docExpiry = d),
-              ),
-            ],
-            const SizedBox(height: 16),
-            PButton(label: 'Choose a file', icon: Icons.upload_file_rounded, loading: _uploading, onPressed: _uploading ? null : () => _upload(camera: false)),
-            if (!kIsWeb) ...<Widget>[
-              const SizedBox(height: 10),
-              PButton(label: 'Take a photo', icon: Icons.photo_camera_outlined, kind: PButtonKind.outline, onPressed: _uploading ? null : () => _upload(camera: true)),
-            ],
-            const SizedBox(height: 8),
-            Text(
-              'Up to ${_meta.limits.maxFileSizeLabel}. ${_meta.limits.allowedExtensions.isEmpty ? 'PDF, JPG or PNG.' : _meta.limits.allowedExtensions.map((e) => e.replaceAll('.', '').toUpperCase()).join(', ')}.',
-              style: TextStyle(fontSize: 12, color: context.mutedColor),
-            ),
-          ],
-        ),
-      ),
-      const SectionHeader('Your documents'),
-      DocumentList(
-        documents: _app.documents,
-        onDelete: _deleteDoc,
-        onPreview: (d) => showImagePreview(context, d.fileName, () => ref.read(applicationRepositoryProvider).downloadDocument(_app.id, d.id)),
+        ],
+        upload: _sendDocument,
+        onView: (f) => showImagePreview(context, f.name, () => ref.read(applicationRepositoryProvider).downloadDocument(_app.id, f.id)),
+        onRemove: _removeDocument,
+        extensions: extensions,
+        maxBytes: limits.maxFileSizeBytes,
+        maxLabel: limits.maxFileSizeLabel,
+        camera: true,
       ),
     ];
   }

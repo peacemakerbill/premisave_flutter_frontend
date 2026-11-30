@@ -153,6 +153,7 @@ class _MerchantTabState extends ConsumerState<MerchantTab> {
                     'editable',
                     'source',
                     'requiredDocuments',
+                    'pendingDocuments',
                     'returnItems',
                     'missing',
                     'readyToSubmit',

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/files/file_chooser.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -10,6 +9,9 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/wallet_repository.dart';
+import '../shared/business_documents.dart';
+import '../shared/document_uploader.dart';
+import '../shared/media_viewer.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/service_widgets.dart';
@@ -22,17 +24,6 @@ const Map<String, String> _businessTypes = <String, String>{
   'PARTNERSHIP': 'Partnership',
   'LIMITED_COMPANY': 'Limited company',
   'NGO': 'NGO',
-  'OTHER': 'Other',
-};
-
-const Map<String, String> _documentTypes = <String, String>{
-  'BUSINESS_REGISTRATION': 'Business registration',
-  'CERTIFICATE_OF_INCORPORATION': 'Certificate of incorporation',
-  'TAX_COMPLIANCE': 'Tax compliance',
-  'DIRECTOR_ID': 'Director ID',
-  'PROOF_OF_ADDRESS': 'Proof of address',
-  'BANK_STATEMENT': 'Bank statement',
-  'AUTHORISATION_LETTER': 'Authorisation letter',
   'OTHER': 'Other',
 };
 
@@ -162,27 +153,11 @@ List<ItemAction> merchantApplicationActions(WalletRepository repo, VoidCallback 
       done: 'Director removed',
     ),
     ItemAction(
-      'Upload a document',
+      'Upload documents',
       Icons.upload_file_outlined,
-      title: 'Upload a document',
+      title: 'Documents',
       visible: _editable,
-      page: (item) => _UploadPage(repo: repo, applicationId: id(item), required: stringsOf(item['requiredDocuments']), onDone: changed),
-    ),
-    ItemAction(
-      'Remove a document',
-      Icons.delete_outline_rounded,
-      title: 'Remove a document',
-      danger: true,
-      visible: (m) => _editable(m) && listOf(m['documents']).isNotEmpty,
-      fields: const <FieldSpec>[FieldSpec('number', 'Document number', kind: FieldKind.integer, required: true, helper: '1 is the first document in the list.')],
-      run: (item, v) async {
-        final documents = listOf(item['documents']);
-        final n = (v['number'] as num).toInt();
-        if (n < 1 || n > documents.length) throw ApiException('There is no document number $n.');
-        await repo.removeMerchantApplicationDocument(id(item), pick(documents[n - 1], <String>['documentId']));
-        changed();
-      },
-      done: 'Document removed',
+      page: (item) => _UploadPage(repo: repo, application: item, onDone: changed),
     ),
     ItemAction(
       'Submit',
@@ -193,8 +168,6 @@ List<ItemAction> merchantApplicationActions(WalletRepository repo, VoidCallback 
     ),
   ];
 }
-
-List<String> stringsOf(Object? v) => v is List ? <String>[for (final e in v) '$e'] : const <String>[];
 
 // ------------------------------------------------------------------- the card
 
@@ -207,6 +180,7 @@ Widget merchantApplicationCard(BuildContext context, Json m, VoidCallback onTap)
   final via = pick(m, <String>['submittedVia']);
   final country = pick(m, <String>['country']);
   final editable = _editable(m);
+  final pending = pendingDocumentTypes(m);
   final summary = <String>[sentence(status), if (country.isNotEmpty) country, if (via.isNotEmpty) via].where((e) => e.isNotEmpty).join(' - ');
 
   return PCard(
@@ -239,6 +213,7 @@ Widget merchantApplicationCard(BuildContext context, Json m, VoidCallback onTap)
           _NumberStrip(number: number, production: production),
         ] else if (editable) ...<Widget>[
           const SizedBox(height: 10),
+          if (pending.isNotEmpty) ...<Widget>[PendingDocumentsNote(pending), const SizedBox(height: 10)],
           Row(
             children: <Widget>[
               Icon(status == 'RETURNED' ? Icons.reply_rounded : Icons.edit_note_rounded, size: 16, color: Brand.warning),
@@ -305,11 +280,10 @@ class _NumberStrip extends StatelessWidget {
 // ----------------------------------------------------------------- upload page
 
 class _UploadPage extends StatefulWidget {
-  const _UploadPage({required this.repo, required this.applicationId, required this.required, required this.onDone});
+  const _UploadPage({required this.repo, required this.application, required this.onDone});
 
   final WalletRepository repo;
-  final String applicationId;
-  final List<String> required;
+  final Json application;
   final VoidCallback onDone;
 
   @override
@@ -317,85 +291,57 @@ class _UploadPage extends StatefulWidget {
 }
 
 class _UploadPageState extends State<_UploadPage> {
-  late String _type = widget.required.isNotEmpty && _documentTypes.containsKey(widget.required.first) ? widget.required.first : 'BUSINESS_REGISTRATION';
-  ChosenFile? _file;
-  bool _busy = false;
-  String? _error;
+  String get _id => pick(widget.application, <String>['applicationId', 'id']);
 
-  Future<void> _choose() async {
-    final picked = await chooseFiles(extensions: const <String>['pdf', 'png', 'jpg', 'jpeg'], withData: true);
-    if (picked.isNotEmpty) setState(() => _file = picked.first);
+  Future<void> _send(DocDraft draft) async {
+    await widget.repo.uploadMerchantApplicationDocument(
+      _id,
+      type: draft.choice.type,
+      fileName: draft.file.name,
+      contentType: businessDocumentContentType(draft.file.name),
+      bytes: draft.file.bytes!,
+    );
   }
 
-  static String _contentType(String name) {
-    final ext = name.toLowerCase().split('.').last;
-    if (ext == 'pdf') return 'application/pdf';
-    if (ext == 'png') return 'image/png';
-    return 'image/jpeg';
+  void _view(DocFile f) {
+    final lower = f.name.toLowerCase();
+    openProtectedFile(
+      context,
+      key: 'merchant-app:$_id:${f.id}',
+      name: f.name,
+      mime: lower.endsWith('.pdf') ? 'application/pdf' : (lower.endsWith('.png') ? 'image/png' : 'image/jpeg'),
+      load: () => widget.repo.merchantApplicationDocument(_id, f.id),
+    );
   }
 
-  Future<void> _upload() async {
-    final f = _file;
-    if (f == null || f.bytes == null) {
-      setState(() => _error = 'Choose a file first.');
-      return;
-    }
-    if (f.size > 8 * 1024 * 1024) {
-      setState(() => _error = 'The file is over 8 MB. Choose a smaller one.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  Future<bool> _remove(DocFile f) async {
+    final ok = await confirmDialog(context, title: 'Remove this document?', message: f.name, confirmLabel: 'Remove', danger: true);
+    if (!ok) return false;
     try {
-      await widget.repo.uploadMerchantApplicationDocument(
-        widget.applicationId,
-        type: _type,
-        fileName: f.name,
-        contentType: _contentType(f.name),
-        bytes: f.bytes!,
-      );
-      widget.onDone();
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-      showToast(context, 'Document uploaded');
+      await widget.repo.removeMerchantApplicationDocument(_id, f.id);
+      return true;
     } catch (e) {
-      if (mounted) setState(() => _error = ApiException.from(e).message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) showApiError(context, e);
+      return false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return PageBody(
-      maxWidth: 560,
+      maxWidth: 600,
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (widget.required.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text('Needed: ${widget.required.map((t) => _documentTypes[t] ?? sentence(t)).join(', ')}.', style: TextStyle(fontSize: 13, color: context.mutedColor, height: 1.4)),
-                ),
-              PSelectField<String>(
-                label: 'What is it?',
-                value: _type,
-                options: <PChoice<String>>[for (final e in _documentTypes.entries) PChoice<String>(e.key, e.value)],
-                onChanged: (v) => setState(() => _type = v ?? _type),
-              ),
-              const SizedBox(height: 14),
-              PButton(label: _file == null ? 'Choose a file' : _file!.name, icon: Icons.attach_file_rounded, kind: PButtonKind.outline, onPressed: _choose),
-              const SizedBox(height: 6),
-              Text('PDF, PNG or JPEG, up to 8 MB.', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
-              if (_error != null) ...<Widget>[const SizedBox(height: 12), InlineMessage(_error!, kind: MessageKind.error)],
-              const SizedBox(height: 18),
-              PButton(label: 'Upload', icon: Icons.cloud_upload_outlined, loading: _busy, onPressed: _upload),
-            ],
+          child: DocumentUploader(
+            title: 'Documents',
+            slots: businessDocumentSlots(widget.application),
+            files: businessDocumentFiles(widget.application),
+            upload: _send,
+            onChanged: widget.onDone,
+            onView: _view,
+            onRemove: _remove,
+            onDone: () => Navigator.of(context).pop(true),
           ),
         ),
       ],

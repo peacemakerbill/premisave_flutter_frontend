@@ -9,6 +9,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../state/providers.dart';
+import '../shared/business_documents.dart';
 import '../shared/media_viewer.dart';
 import '../shared/person_widgets.dart';
 import '../shared/resource_view.dart';
@@ -45,6 +46,7 @@ class ApplicationHeader extends ConsumerWidget {
     final steps = listOf(progress['steps']);
     final summary = pick(progress, <String>['summary']);
     final docs = listOf(a['documents']);
+    final pending = pendingDocumentTypes(a);
     final events = listOf(a['timeline']);
     final applicationId = pick(a, <String>['applicationId', 'id']);
     final muted = context.mutedColor;
@@ -62,6 +64,7 @@ class ApplicationHeader extends ConsumerWidget {
               if (onBehalf) StatusPill(staff ? 'Applied for the wallet owner' : 'Applied on your behalf', color: Brand.warning, dense: true),
             ],
           ),
+        if (pending.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: PendingDocumentsNote(pending, staff: staff)),
         if (summary.isNotEmpty) ...<Widget>[
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(summary, style: TextStyle(fontSize: 13.5, height: 1.4, color: muted))),
         ],

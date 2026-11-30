@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../../core/files/file_chooser.dart';
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/utils/formatters.dart';
@@ -14,6 +12,7 @@ import '../../data/models/technician_models.dart';
 import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import '../../data/repositories/technician_repository.dart';
 import '../../state/session_controller.dart';
+import '../shared/document_uploader.dart';
 import '../../state/technician_providers.dart';
 import '../application/application_widgets.dart' show showImagePreview;
 import '../places/address_search_field.dart';
@@ -204,7 +203,6 @@ class _FormState extends ConsumerState<_Form> {
   bool _saving = false;
   bool _sending = false;
   bool _locating = false;
-  String? _uploading;
   bool _dirty = false;
 
   TechnicianRepository get _repo => ref.read(technicianRepositoryProvider);
@@ -345,67 +343,80 @@ class _FormState extends ConsumerState<_Form> {
 
   // ----------------------------------------------------------------- documents
 
-  Future<void> _addDocument(TechDocType type) async {
-    final how = await showCenteredSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take a photo'), onTap: () => Navigator.of(ctx).pop('camera')),
-            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose a picture'), onTap: () => Navigator.of(ctx).pop('gallery')),
-            ListTile(leading: const Icon(Icons.attach_file_rounded), title: const Text('Choose a file (PDF or picture)'), onTap: () => Navigator.of(ctx).pop('file')),
-          ],
-        ),
-      ),
-    );
-    if (how == null) return;
-    LocalFile? picked;
-    try {
-      if (how == 'file') {
-        final chosen = await chooseFiles(extensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'webp'], withData: true);
-        if (chosen.isEmpty) return;
-        final c = chosen.first;
-        picked = LocalFile(name: c.name, bytes: c.bytes, path: c.path, size: c.size);
-      } else {
-        final x = await ImagePicker().pickImage(source: how == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: 2600, imageQuality: 90);
-        if (x == null) return;
-        final bytes = await x.readAsBytes();
-        picked = LocalFile(name: x.name.isEmpty ? 'photo.jpg' : x.name, bytes: bytes, size: bytes.length);
+  /// The work proofs are one need with four ways to meet it, so they share a card. Insurance and anything else are extras.
+  List<DocSlot> _documentSlots() {
+    final meta = widget.meta;
+    DocChoice choice(String value, String fallback) {
+      for (final t in meta.documentTypes) {
+        if (t.value == value) return DocChoice(t.value, t.label);
       }
-    } catch (_) {
-      if (mounted) showToast(context, how == 'camera' ? 'The camera could not be opened. Allow camera access or choose a picture.' : 'That file could not be read.', error: true);
-      return;
+      return DocChoice(value, fallback);
     }
-    final file = picked;
-    if (file.size > widget.meta.limits.maxFileBytes) {
-      if (mounted) showToast(context, 'That file is larger than ${widget.meta.limits.maxFileLabel}. Choose a smaller one.', error: true);
-      return;
+
+    int room(String value, int fallback) {
+      for (final t in meta.documentTypes) {
+        if (t.value == value) return t.maxFiles;
+      }
+      return fallback;
     }
-    if (!mounted) return;
-    final note = const <String>{'PORTFOLIO_PHOTO', 'REFERENCE_LETTER', 'OTHER'}.contains(type.value)
-        ? await promptDialog(context, title: type.label, label: 'What is this? (optional)', multiline: false, confirmLabel: 'Upload')
-        : '';
-    if (note == null) return;
-    setState(() => _uploading = type.value);
+
+    const proof = <String>['TRADE_CERTIFICATE', 'TRADE_LICENCE', 'REFERENCE_LETTER', 'PORTFOLIO_PHOTO'];
+    final proofTypes = <String>[for (final t in meta.documentTypes) if (t.proof) t.value];
+    final slots = <DocSlot>[
+      DocSlot(
+        key: 'proof',
+        label: 'Proof of your work',
+        description: 'Add at least one: a certificate, a licence, a reference letter or photos of jobs you have done.',
+        choices: <DocChoice>[for (final v in proofTypes.isEmpty ? proof : proofTypes) choice(v, sentence(v))],
+        maxFiles: 6,
+        noteTypes: const <String>{'PORTFOLIO_PHOTO', 'REFERENCE_LETTER'},
+        choiceLabel: 'Which will you add?',
+        icon: Icons.workspace_premium_outlined,
+      ),
+    ];
+    for (final t in meta.documentTypes) {
+      if (t.proof) continue;
+      slots.add(
+        DocSlot(
+          key: t.value,
+          label: t.label,
+          description: t.description,
+          choices: <DocChoice>[DocChoice(t.value, t.label)],
+          required: false,
+          maxFiles: room(t.value, 1),
+          noteTypes: t.value == 'OTHER' ? const <String>{'OTHER'} : const <String>{},
+          icon: t.value == 'INSURANCE' ? Icons.health_and_safety_outlined : Icons.note_add_outlined,
+        ),
+      );
+    }
+    return slots;
+  }
+
+  Future<void> _sendDocument(DocDraft d) async {
+    final f = d.file;
+    final a = await _repo.uploadDocument(type: d.choice.type, file: LocalFile(name: f.name, bytes: f.bytes, path: f.path, size: f.size), description: d.note);
+    _take(a, lists: true);
+  }
+
+  Future<bool> _removeFile(DocFile f) async {
+    final ok = await confirmDialog(context, title: 'Remove this document?', message: f.name, confirmLabel: 'Remove', danger: true);
+    if (!ok) return false;
     try {
-      final a = await _repo.uploadDocument(type: type.value, file: file, description: note);
+      final a = await _repo.deleteDocument(f.id);
       _take(a, lists: true);
+      return true;
     } catch (e) {
       if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _uploading = null);
+      return false;
     }
   }
 
-  Future<void> _removeDocument(TechDocument d) async {
-    final ok = await confirmDialog(context, title: 'Remove this document?', message: d.fileName, confirmLabel: 'Remove', danger: true);
-    if (!ok) return;
-    try {
-      final a = await _repo.deleteDocument(d.id);
-      _take(a, lists: true);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
+  void _viewFile(DocFile f) {
+    for (final d in _documents) {
+      if (d.id == f.id) {
+        _view(d);
+        return;
+      }
     }
   }
 
@@ -538,23 +549,29 @@ class _FormState extends ConsumerState<_Form> {
             ],
           ),
         ),
-        _Section(
-          icon: Icons.folder_open_rounded,
-          title: 'Documents',
-          subtitle: 'Pictures or PDFs up to ${meta.limits.maxFileLabel}. Only our review team sees them.',
-          child: Column(
-            children: <Widget>[
-              for (final t in meta.documentTypes)
-                _DocumentRow(
-                  type: t,
-                  files: _documents.where((d) => d.type == t.value).toList(),
-                  uploading: _uploading == t.value,
-                  disabled: _uploading != null,
-                  onAdd: () => _addDocument(t),
-                  onView: _view,
-                  onRemove: _removeDocument,
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: DocumentUploader(
+            title: 'Documents',
+            slots: _documentSlots(),
+            files: <DocFile>[
+              for (final d in _documents)
+                DocFile(
+                  id: d.id,
+                  type: d.type,
+                  typeLabel: d.typeLabel.isEmpty ? sentence(d.type) : d.typeLabel,
+                  name: d.fileName,
+                  sizeBytes: d.sizeBytes,
+                  note: d.description,
                 ),
             ],
+            upload: _sendDocument,
+            onView: _viewFile,
+            onRemove: _removeFile,
+            extensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+            maxBytes: meta.limits.maxFileBytes,
+            maxLabel: meta.limits.maxFileLabel,
+            camera: true,
           ),
         ),
         PCard(
@@ -674,81 +691,6 @@ class _Section extends StatelessWidget {
             child,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DocumentRow extends StatelessWidget {
-  const _DocumentRow({
-    required this.type,
-    required this.files,
-    required this.uploading,
-    required this.disabled,
-    required this.onAdd,
-    required this.onView,
-    required this.onRemove,
-  });
-
-  final TechDocType type;
-  final List<TechDocument> files;
-  final bool uploading;
-  final bool disabled;
-  final VoidCallback onAdd;
-  final ValueChanged<TechDocument> onView;
-  final ValueChanged<TechDocument> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final pal = context.pal;
-    final full = files.length >= type.maxFiles;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: context.borderColor)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Icon(files.isEmpty ? Icons.upload_file_rounded : Icons.check_circle_rounded, color: files.isEmpty ? context.mutedColor : pal.good),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(type.label, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(type.description, style: TextStyle(fontSize: 12.5, height: 1.35, color: context.mutedColor)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (uploading)
-                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-              else
-                PButton(label: files.isEmpty ? 'Add' : 'Add more', icon: Icons.add_rounded, small: true, kind: PButtonKind.outline, onPressed: (full || disabled) ? null : onAdd),
-            ],
-          ),
-          for (final d in files)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 36),
-              child: Row(
-                children: <Widget>[
-                  Icon(d.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined, size: 18, color: context.mutedColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => onView(d),
-                      child: Text(d.description == null ? d.fileName : '${d.description} (${d.fileName})', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: pal.accent)),
-                    ),
-                  ),
-                  IconButton(tooltip: 'Remove', visualDensity: VisualDensity.compact, onPressed: () => onRemove(d), icon: const Icon(Icons.delete_outline_rounded, size: 20)),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }
