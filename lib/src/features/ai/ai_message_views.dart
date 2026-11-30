@@ -8,6 +8,7 @@ import '../../core/theme/palette.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/ai_models.dart';
+import '../shared/person_widgets.dart' show PersonAvatar, PersonRef, showPersonPreviewFrom;
 import 'ai_markdown.dart';
 
 String _pretty(Object? value) {
@@ -20,47 +21,101 @@ String _pretty(Object? value) {
   }
 }
 
-/// The text of a message with the @ mentions in colour.
+/// The text of a message with the @ mentions in colour. A tagged person shows as a small chip with their picture, like in the
+/// messenger, and tapping it opens their profile.
 class _MentionText extends StatelessWidget {
-  const _MentionText(this.text, this.mentions, this.style);
+  const _MentionText(this.text, this.mentions, this.style, {this.people = true});
 
   final String text;
   final List<AiMention> mentions;
   final TextStyle style;
 
+  /// False in the developer portal, where there is no Premisave account to look people up with.
+  final bool people;
+
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
-    final spots = <({int start, int end})>[];
+    final spots = <({int start, int end, AiMention mention})>[];
     for (final m in mentions) {
+      if (m.label.isEmpty) continue;
       final tag = '@${m.label}';
       var from = 0;
       while (true) {
         final at = text.indexOf(tag, from);
         if (at < 0) break;
-        spots.add((start: at, end: at + tag.length));
+        spots.add((start: at, end: at + tag.length, mention: m));
         from = at + tag.length;
       }
     }
     spots.sort((a, b) => a.start.compareTo(b.start));
     final spans = <InlineSpan>[];
+    var chips = false;
     var at = 0;
     for (final s in spots) {
       if (s.start < at) continue;
       if (s.start > at) spans.add(TextSpan(text: text.substring(at, s.start)));
-      spans.add(TextSpan(text: text.substring(s.start, s.end), style: TextStyle(color: pal.accent, fontWeight: FontWeight.w800)));
+      final written = text.substring(s.start, s.end);
+      if (people && s.mention.kind == 'PERSON') {
+        chips = true;
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: _PersonChip(person: s.mention, label: written, color: pal.accent, fontSize: style.fontSize ?? 14.5),
+        ));
+      } else {
+        spans.add(TextSpan(text: written, style: TextStyle(color: pal.accent, fontWeight: FontWeight.w800)));
+      }
       at = s.end;
     }
     if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
-    return SelectableText.rich(TextSpan(style: style, children: spans));
+    final rich = TextSpan(style: style, children: spans);
+    // A selectable text cannot hold the picture chips, so a message with people is selected through a selection area instead.
+    return chips ? SelectionArea(child: Text.rich(rich)) : SelectableText.rich(rich);
+  }
+}
+
+/// A tagged person inside a message: a very small picture and their @name on a soft pill. Tapping it opens their profile.
+class _PersonChip extends StatelessWidget {
+  const _PersonChip({required this.person, required this.label, required this.color, required this.fontSize});
+
+  final AiMention person;
+  final String label;
+  final Color color;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = PersonRef(id: person.id, email: person.email, name: person.label, picture: person.picture);
+    final size = fontSize + 5;
+    final chip = Container(
+      margin: const EdgeInsets.symmetric(vertical: 1),
+      padding: const EdgeInsets.fromLTRB(2, 1, 8, 1),
+      decoration: BoxDecoration(color: color.op(0.16), borderRadius: BorderRadius.circular(99)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          PersonAvatar(ref, size: size, tappable: false),
+          const SizedBox(width: 4),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: fontSize - 0.5, fontWeight: FontWeight.w800, height: 1.15))),
+        ],
+      ),
+    );
+    if (!ref.isKnown) return chip;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => showPersonPreviewFrom(context, ref), child: chip),
+    );
   }
 }
 
 /// What the person wrote, on the right.
 class AiUserBubble extends StatelessWidget {
-  const AiUserBubble({super.key, required this.message, this.onEdit, this.enabled = true});
+  const AiUserBubble({super.key, required this.message, this.onEdit, this.enabled = true, this.people = true});
 
   final AiMessage message;
+
+  /// Whether tagged people show as picture chips that open their profile. Off in the developer portal.
+  final bool people;
   final VoidCallback? onEdit;
   final bool enabled;
 
@@ -93,7 +148,7 @@ class AiUserBubble extends StatelessWidget {
                   border: Border.all(color: pal.accent.op(0.35)),
                   borderRadius: BorderRadius.circular(context.radius(Brand.radius)),
                 ),
-                child: _MentionText(message.content, message.mentions, TextStyle(fontSize: 14.5, height: 1.45, color: pal.ink)),
+                child: _MentionText(message.content, message.mentions, TextStyle(fontSize: 14.5, height: 1.45, color: pal.ink), people: people),
               ),
             Padding(
               padding: const EdgeInsets.only(top: 2),

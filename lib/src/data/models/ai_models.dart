@@ -121,7 +121,13 @@ class AiMention {
   final String? sub;
   final String? picture;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'kind': kind, 'id': id, 'label': label, if (email != null) 'email': email};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'kind': kind,
+        'id': id,
+        'label': label,
+        if (email != null) 'email': email,
+        if (picture != null) 'picture': picture,
+      };
 
   bool same(AiMention o) => kind == o.kind && id == o.id;
 }

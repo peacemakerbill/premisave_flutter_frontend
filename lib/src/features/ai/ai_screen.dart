@@ -462,7 +462,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 14),
                               child: m.isUser
-                                  ? AiUserBubble(message: m, enabled: !s.busy, onEdit: () => _startEdit(m))
+                                  ? AiUserBubble(message: m, enabled: !s.busy, people: !widget.developer, onEdit: () => _startEdit(m))
                                   : AiAssistantBlock(
                                       message: m,
                                       deciding: s.deciding.contains(m.id),
@@ -504,7 +504,9 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                   final m = _suggestions[i];
                   return ListTile(
                     dense: true,
-                    leading: Icon(m.kind == 'PERSON' ? Icons.person_outline_rounded : (m.kind == 'REPORT' ? Icons.description_outlined : Icons.hub_outlined), size: 20),
+                    leading: m.kind == 'PERSON'
+                        ? UserAvatar(initials: initialsOf(m.label), imageUrl: m.picture, size: 32)
+                        : Icon(m.kind == 'REPORT' ? Icons.description_outlined : Icons.hub_outlined, size: 20),
                     title: Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: m.sub == null ? null : Text(m.sub!, maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: Text(sentence(m.kind), style: TextStyle(fontSize: 11, color: pal.ink3)),
