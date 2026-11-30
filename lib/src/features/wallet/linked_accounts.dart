@@ -347,11 +347,11 @@ class _MpesaView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(walletRepositoryProvider);
 
-    Future<void> edit(VoidCallback reload, {required String title, required String current, required Future<void> Function(String) save}) async {
+    Future<void> edit(VoidCallback reload, {required String title, required String current, required Future<void> Function(String) save, String? note}) async {
       final saved = await showResourceForm(
         context,
         title: title,
-        subtitle: 'Use the number registered with the mobile money service, with its country code.',
+        subtitle: note ?? 'Use the number registered with the mobile money service, with its country code.',
         fields: const <FieldSpec>[FieldSpec('phone', 'Phone number', kind: FieldKind.phone, required: true, verifyOwner: true)],
         initial: <String, dynamic>{'phone': current},
         onSubmit: (b) => save((b['phone'] as String).trim()),
@@ -390,7 +390,7 @@ class _MpesaView extends ConsumerWidget {
             provider: _mpesa,
             mark: MarkKind.shop,
             title: 'Pochi number',
-            blurb: 'A separate number for withdrawals to a Pochi account. It is never copied from the M-Pesa number.',
+            blurb: 'A separate number for withdrawals to a Pochi account. Create the Pochi la Biashara account first, then add its number here. It is never copied from the M-Pesa number.',
             status: pochi.isEmpty ? 'Not set' : 'Active',
             good: pochi.isNotEmpty,
             children: <Widget>[
@@ -401,7 +401,13 @@ class _MpesaView extends ConsumerWidget {
                   icon: Icons.edit_outlined,
                   small: true,
                   kind: PButtonKind.outline,
-                  onPressed: () => edit(reload, title: 'Pochi number', current: pochi, save: repo.updatePochiPhone),
+                  onPressed: () => edit(
+                    reload,
+                    title: 'Pochi number',
+                    current: pochi,
+                    save: repo.updatePochiPhone,
+                    note: 'Make sure a Pochi la Biashara account has been created for this number before you add it. Payouts to a number without one will fail.',
+                  ),
                 ),
               ]),
             ],

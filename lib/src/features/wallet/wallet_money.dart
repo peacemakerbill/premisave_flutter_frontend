@@ -215,7 +215,7 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   title: 'Pay to Pochi la Biashara',
                   fields: <FieldSpec>[
                     _kesField,
-                    const FieldSpec('phoneNumber', 'Pochi phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true, helper: 'Leave empty to use the number saved on your wallet.'),
+                    const FieldSpec('phoneNumber', 'Pochi phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true, helper: 'The number must already have a Pochi la Biashara account. Leave empty to use the number saved on your wallet.'),
                     FieldSpec('remarks', 'Note'),
                     FieldSpec('occasion', 'Occasion'),
                   ],

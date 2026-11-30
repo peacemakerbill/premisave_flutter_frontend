@@ -368,7 +368,7 @@ class _WalletSettingsTabState extends ConsumerState<WalletSettingsTab> {
                       subtitle: pochi.isEmpty ? 'Not set' : maskPhone(pochi),
                       onTap: () => _edit(
                         title: 'Pochi la Biashara number',
-                        subtitle: 'Used for payments to your Pochi account.',
+                        subtitle: 'Used for payments to your Pochi account. Make sure a Pochi la Biashara account has been created for this number before you add it.',
                         field: const FieldSpec('pochiPhoneNumber', 'Pochi phone', kind: FieldKind.phone, required: true, hint: '2547...', verifyOwner: true),
                         current: pochi.isEmpty ? null : pochi,
                         save: _repo.updatePochiPhone,
