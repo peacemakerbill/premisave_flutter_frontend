@@ -26,6 +26,7 @@ class MessageBubble extends StatelessWidget {
     this.onRetry,
     this.onOpenReply,
     this.onOpenInvite,
+    this.onOpenSender,
     this.highlight = '',
     this.mentionNames = const <String>[],
   });
@@ -45,6 +46,9 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onRetry;
   final ValueChanged<String>? onOpenReply;
   final ValueChanged<String>? onOpenInvite;
+
+  /// Opens the sender's profile card. When set, the sender's name above the text can be tapped.
+  final VoidCallback? onOpenSender;
 
   /// Text to mark inside the message while searching.
   final String highlight;
@@ -70,9 +74,12 @@ class MessageBubble extends StatelessWidget {
     if (showName && !mine) {
       final id = m.senderId;
       final name = nameOf != null ? nameOf!(id) : m.senderName;
+      final label = Text(name.isEmpty ? 'Member' : name, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: nameColor(context, id)));
       children.add(Padding(
         padding: const EdgeInsets.only(bottom: 3),
-        child: Text(name.isEmpty ? 'Member' : name, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: nameColor(context, id))),
+        child: onOpenSender == null
+            ? label
+            : MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(onTap: onOpenSender, child: label)),
       ));
     }
 

@@ -10,6 +10,7 @@ import '../../data/models/messenger_models.dart';
 import '../../state/messenger_controller.dart';
 import '../../state/messenger_providers.dart';
 import '../calls/calls_tab.dart';
+import '../shared/person_widgets.dart';
 import 'messenger_common.dart';
 import 'status_tab.dart';
 
@@ -270,10 +271,23 @@ class _ChatListPaneState extends ConsumerState<ChatListPane> {
             online: !chat.isGroup && s.presenceOf(chat).online,
             onTap: () => _openChat(chat),
             onLongPress: () => _chatMenu(chat),
+            onAvatarTap: () => _openAvatar(chat, myId),
           );
         },
       ),
     );
+  }
+
+  /// Tapping a picture in the list shows who it is: a person's profile card, or the group's page.
+  void _openAvatar(MChat chat, String myId) {
+    if (chat.isGroup) {
+      final id = chat.groupId;
+      if (id != null && id.isNotEmpty) context.push('/messages/group/${Uri.encodeComponent(id)}');
+      return;
+    }
+    final id = chat.otherId(myId);
+    if (id == null || id.isEmpty) return;
+    showPersonPreviewFrom(context, PersonRef(id: id, name: chat.otherUser?.name, picture: chat.photo));
   }
 }
 
@@ -286,6 +300,7 @@ class _ChatTile extends StatelessWidget {
     required this.online,
     required this.onTap,
     required this.onLongPress,
+    required this.onAvatarTap,
   });
 
   final MChat chat;
@@ -295,6 +310,7 @@ class _ChatTile extends StatelessWidget {
   final bool online;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final VoidCallback onAvatarTap;
 
   @override
   Widget build(BuildContext context) {
@@ -340,7 +356,14 @@ class _ChatTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: <Widget>[
-              MessengerAvatar(initials: chat.initials, imageUrl: chat.photo, size: 52, online: online, group: chat.isGroup),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onAvatarTap,
+                  child: MessengerAvatar(initials: chat.initials, imageUrl: chat.photo, size: 52, online: online, group: chat.isGroup),
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

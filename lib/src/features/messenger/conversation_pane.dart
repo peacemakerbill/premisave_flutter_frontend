@@ -15,6 +15,7 @@ import '../../state/call_controller.dart';
 import '../../state/messenger_controller.dart';
 import '../../state/messenger_providers.dart';
 import '../calls/active_call_banner.dart';
+import '../shared/person_widgets.dart';
 import 'emoji_panel.dart';
 import 'file_actions.dart';
 import 'message_bubble.dart';
@@ -100,6 +101,9 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
 
   /// Names of the people in this chat, so tagged names can be marked in messages.
   Map<String, String> _mentionNameById = <String, String>{};
+
+  /// The profile pictures of the people in a group chat, to show beside their messages.
+  Map<String, String> _photoById = <String, String>{};
 
   List<String> _mentionNamesOf(MMessage m) => <String>[
         if (m.mentionAll) 'all',
@@ -300,6 +304,11 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
     }
   }
 
+  /// Opens the small profile card of the person who sent a message in a group.
+  void _openSender(MMessage m) {
+    showPersonPreviewFrom(context, PersonRef(id: m.senderId, name: m.senderName, picture: _photoById[m.senderId] ?? m.senderProfilePic));
+  }
+
   void _openInfo(MChat chat) {
     if (chat.isGroup && chat.groupId != null) {
       context.push('/messages/group/${Uri.encodeComponent(chat.groupId ?? '')}');
@@ -355,9 +364,14 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
 
     List<MentionTarget> mentionTargets = const <MentionTarget>[];
     _mentionNameById = <String, String>{if (s.me != null) s.me!.id: s.me!.name};
+    _photoById = <String, String>{};
     if (chat.isGroup && chat.groupId != null) {
       final g = ref.watch(groupDetailsProvider(chat.groupId ?? '')).valueOrNull;
       if (g != null) {
+        for (final mem in g.members) {
+          final photo = mem.profilePictureUrl;
+          if (photo != null && photo.isNotEmpty) _photoById[mem.id] = photo;
+        }
         mentionTargets = <MentionTarget>[
           const MentionTarget.everyone(),
           for (final mem in g.members)
@@ -539,22 +553,48 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
         final m = row.message;
         if (m == null) return const SizedBox.shrink();
         final mine = m.senderId == myId;
+        final bubble = MessageBubble(
+          message: m,
+          mine: mine,
+          myId: myId,
+          showName: row.showName,
+          highlight: query,
+          mentionNames: _mentionNamesOf(m),
+          onLongPress: () => _showActions(m),
+          onReact: (e) => _quickReact(m, e),
+          onRetry: () => _controller.retry(m),
+          onOpenInvite: (code) => context.push('/messages/join/${Uri.encodeComponent(code)}'),
+          onOpenSender: chat.isGroup && !mine ? () => _openSender(m) : null,
+        );
+        // In a group, the first message of a run from someone else has their picture beside it. Tapping it opens their
+        // profile. The messages after it keep the same space so the bubbles line up.
+        final Widget line = chat.isGroup && !mine
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    width: 36,
+                    child: row.showName
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: PersonAvatar(
+                              PersonRef(id: m.senderId, name: m.senderName, picture: _photoById[m.senderId] ?? m.senderProfilePic),
+                              size: 30,
+                              preview: true,
+                            ),
+                          )
+                        : null,
+                  ),
+                  Flexible(child: bubble),
+                ],
+              )
+            : bubble;
         return Padding(
           padding: EdgeInsets.only(top: row.gap),
           child: Align(
             alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-            child: MessageBubble(
-              message: m,
-              mine: mine,
-              myId: myId,
-              showName: row.showName,
-              highlight: query,
-              mentionNames: _mentionNamesOf(m),
-              onLongPress: () => _showActions(m),
-              onReact: (e) => _quickReact(m, e),
-              onRetry: () => _controller.retry(m),
-              onOpenInvite: (code) => context.push('/messages/join/${Uri.encodeComponent(code)}'),
-            ),
+            child: line,
           ),
         );
       },
