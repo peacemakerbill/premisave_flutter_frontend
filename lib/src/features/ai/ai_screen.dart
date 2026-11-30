@@ -56,6 +56,38 @@ class AiScreen extends ConsumerWidget {
   }
 }
 
+/// Asks for a new title. The dialog owns its text controller, so the controller is only disposed once the dialog has gone.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Rename chat'),
+      content: PTextField(label: 'Title', controller: _text, autofocus: true, onSubmitted: (v) => Navigator.of(context).pop(v)),
+      actions: <Widget>[
+        PButton(label: 'Cancel', kind: PButtonKind.text, small: true, onPressed: () => Navigator.of(context).pop()),
+        PButton(label: 'Save', small: true, onPressed: () => Navigator.of(context).pop(_text.text)),
+      ],
+    );
+  }
+}
+
 class _ConversationPanel extends ConsumerWidget {
   const _ConversationPanel({required this.developer, required this.onPicked});
 
@@ -63,19 +95,7 @@ class _ConversationPanel extends ConsumerWidget {
   final void Function(String id) onPicked;
 
   Future<void> _rename(BuildContext context, WidgetRef ref, AiConversation c) async {
-    final text = TextEditingController(text: c.title);
-    final title = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rename chat'),
-        content: PTextField(label: 'Title', controller: text, autofocus: true, onSubmitted: (v) => Navigator.of(ctx).pop(v)),
-        actions: <Widget>[
-          PButton(label: 'Cancel', kind: PButtonKind.text, small: true, onPressed: () => Navigator.of(ctx).pop()),
-          PButton(label: 'Save', small: true, onPressed: () => Navigator.of(ctx).pop(text.text)),
-        ],
-      ),
-    );
-    text.dispose();
+    final title = await showDialog<String>(context: context, builder: (_) => _RenameDialog(initial: c.title));
     if (title == null || title.trim().isEmpty || !context.mounted) return;
     try {
       await ref.read(aiChatProvider(developer).notifier).rename(c.id, title.trim());
@@ -495,24 +515,33 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
             Container(
               constraints: const BoxConstraints(maxHeight: 240),
               margin: const EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(color: pal.panel, border: Border.all(color: pal.line), borderRadius: BorderRadius.circular(context.radius(Brand.radiusSmall + 2))),
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                itemCount: _suggestions.length,
-                itemBuilder: (context, i) {
-                  final m = _suggestions[i];
-                  return ListTile(
-                    dense: true,
-                    leading: m.kind == 'PERSON'
-                        ? UserAvatar(initials: initialsOf(m.label), imageUrl: m.picture, size: 32)
-                        : Icon(m.kind == 'REPORT' ? Icons.description_outlined : Icons.hub_outlined, size: 20),
-                    title: Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: m.sub == null ? null : Text(m.sub!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: Text(sentence(m.kind), style: TextStyle(fontSize: 11, color: pal.ink3)),
-                    onTap: () => _pick(m),
-                  );
-                },
+              // The colour and border sit on a Material, because a ListTile paints its background and ripple on the nearest
+              // Material and a coloured box in between would hide them.
+              child: Material(
+                color: pal.panel,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: pal.line),
+                  borderRadius: BorderRadius.circular(context.radius(Brand.radiusSmall + 2)),
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemCount: _suggestions.length,
+                  itemBuilder: (context, i) {
+                    final m = _suggestions[i];
+                    return ListTile(
+                      dense: true,
+                      leading: m.kind == 'PERSON'
+                          ? UserAvatar(initials: initialsOf(m.label), imageUrl: m.picture, size: 32)
+                          : Icon(m.kind == 'REPORT' ? Icons.description_outlined : Icons.hub_outlined, size: 20),
+                      title: Text(m.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: m.sub == null ? null : Text(m.sub!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: Text(sentence(m.kind), style: TextStyle(fontSize: 11, color: pal.ink3)),
+                      onTap: () => _pick(m),
+                    );
+                  },
+                ),
               ),
             ),
           if (_editing != null)
