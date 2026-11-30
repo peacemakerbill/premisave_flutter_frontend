@@ -112,6 +112,7 @@ class _QueueState extends ConsumerState<TechnicianReviewQueue> {
     final stats = ref.watch(technicianStaffStatsProvider);
     final content = PageBody(
         onRefresh: _refresh,
+        maxWidth: widget.embedded ? 900 : 1080,
         children: <Widget>[
           stats.maybeWhen(
             data: (s) => ResponsiveWrap(

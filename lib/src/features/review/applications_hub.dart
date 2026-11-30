@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../technician/technician_review_screens.dart';
 import 'review_queue_screen.dart';
 
-/// Every application waiting for staff in one place, in two tabs: technicians and home owners. Each tab keeps its own
+/// Every application waiting for staff in one place, in two tabs: home owners first, then technicians. Each tab keeps its own
 /// search, filters and place in the list while the other is open.
 class ApplicationsHub extends StatelessWidget {
-  const ApplicationsHub({super.key, this.initialTab = ApplicationsTab.technicians});
+  const ApplicationsHub({super.key, this.initialTab = ApplicationsTab.homeOwners});
 
   final ApplicationsTab initialTab;
 
@@ -20,13 +21,18 @@ class ApplicationsHub extends StatelessWidget {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const PageTitle('Applications', subtitle: 'Review technicians and home owners who have applied.'),
-            const PTabBar(tabs: <Tab>[Tab(text: 'Technician applications'), Tab(text: 'Home owner applications')]),
+            // The title and the tabs sit in the same column as the lists below them, not against the side menu.
+            const ContentWidth(maxWidth: 900, child: PageTitle('Applications', subtitle: 'Review home owners and technicians who have applied.')),
+            ContentWidth(
+              maxWidth: 900,
+              padding: EdgeInsets.symmetric(horizontal: context.isCompact ? 0 : Brand.gutter - 12),
+              child: const PTabBar(tabs: <Tab>[Tab(text: 'Home owner applications'), Tab(text: 'Technician applications')]),
+            ),
             const Expanded(
               child: TabBarView(
                 children: <Widget>[
-                  _Keep(child: TechnicianReviewQueue(embedded: true)),
                   _Keep(child: ReviewQueueScreen(embedded: true)),
+                  _Keep(child: TechnicianReviewQueue(embedded: true)),
                 ],
               ),
             ),
@@ -38,7 +44,7 @@ class ApplicationsHub extends StatelessWidget {
 }
 
 /// The tabs of [ApplicationsHub], in the order they appear.
-enum ApplicationsTab { technicians, homeOwners }
+enum ApplicationsTab { homeOwners, technicians }
 
 /// Keeps a tab built while the other one is open, so its filters and loaded pages are not thrown away.
 class _Keep extends StatefulWidget {
