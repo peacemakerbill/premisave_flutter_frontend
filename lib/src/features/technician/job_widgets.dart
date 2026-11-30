@@ -23,8 +23,16 @@ void refreshJobData(WidgetRef ref, [String? jobId]) {
   ref.invalidate(customerJobSummaryProvider);
 }
 
-/// The jobs the person has to do something about.
-bool jobNeedsMe(JobModel j) => j.actions.any((a) => const <String>{'QUOTE', 'COUNTER', 'ACCEPT_OFFER', 'START', 'DONE', 'PAY', 'RATE'}.contains(a));
+/// The jobs the person has to do something about. It depends on which side they are on. A customer whose request is still
+/// with the technician is only waiting: offering another price is allowed but not something they have to do. A technician
+/// whose price is with the customer is waiting too.
+bool jobNeedsMe(JobModel j) {
+  if (j.asTechnician) {
+    if (j.status == 'REQUESTED') return j.can('QUOTE');
+    return j.can('ACCEPT_OFFER') || j.can('START') || j.can('DONE');
+  }
+  return j.can('ACCEPT_OFFER') || j.can('PAY') || j.can('RATE');
+}
 
 /// Opens a private chat with the other person on a job.
 Future<void> messageOtherParty(BuildContext context, WidgetRef ref, String? userId) async {
@@ -115,9 +123,8 @@ class JobTile extends StatelessWidget {
     if (j.can('RATE')) return 'Rate the work';
     if (j.can('DONE')) return 'Mark the work as done';
     if (j.can('START')) return 'Start the work';
-    if (j.can('ACCEPT_OFFER')) return 'Reply to the price offer';
-    if (j.can('QUOTE')) return 'Send your price';
-    if (j.can('COUNTER')) return 'Reply with a price';
+    if (j.can('ACCEPT_OFFER')) return j.asTechnician ? 'Answer the customer\'s price' : 'Accept or answer their price';
+    if (j.can('QUOTE')) return j.status == 'REQUESTED' ? 'Send your price' : 'Change your price';
     return 'Needs your attention';
   }
 }
