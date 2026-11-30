@@ -276,11 +276,14 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
                     if (box.maxWidth < 460) {
                       return Column(children: <Widget>[for (final tile in tiles) Padding(padding: const EdgeInsets.only(bottom: 8), child: tile)]);
                     }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (var i = 0; i < tiles.length; i++) ...<Widget>[if (i > 0) const SizedBox(width: 8), Expanded(child: tiles[i])],
-                      ],
+                    // The sheet scrolls, so its height is unbounded. IntrinsicHeight gives the row a height to stretch the tiles to.
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (var i = 0; i < tiles.length; i++) ...<Widget>[if (i > 0) const SizedBox(width: 8), Expanded(child: tiles[i])],
+                        ],
+                      ),
                     );
                   },
                 ),
