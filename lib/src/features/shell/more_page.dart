@@ -48,6 +48,7 @@ class MorePage extends ConsumerWidget {
         const SectionHeader('Tools'),
         MenuGroup(
           children: <Widget>[
+            MenuTile(icon: Icons.auto_awesome_rounded, title: 'Premisave AI', subtitle: 'Ask anything, and let it look things up and act for you', onTap: () => context.go('/ai')),
             if (role.can(Capability.useClientWorkspace))
               MenuTile(icon: Icons.key_rounded, title: 'My tenancy', subtitle: 'Rent, leases, notices and maintenance', onTap: () => context.go('/tenancy')),
             if (role.can(Capability.lookupAccounts))

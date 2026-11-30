@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart' show InterceptorsWrapper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/token_store.dart';
 import '../data/repositories/admin_repository.dart';
+import '../data/repositories/ai_repository.dart';
 import '../data/repositories/application_repository.dart';
 import '../core/network/service_client.dart';
 import '../data/repositories/auth_repository.dart';
@@ -97,6 +99,25 @@ final propertyRepositoryProvider =
 
 /// The developer service has its own accounts. Its token lives in its own secure storage key.
 final developerTokenStoreProvider = Provider<DeveloperTokenStore>((ref) => DeveloperTokenStore());
+
+/// The Premisave AI service. The agent acts as the signed in person, so it takes the same sign in as the other services.
+/// A developer sign in, when there is one, goes along in X-Developer-Token so the agent can use the developer platform too.
+final aiApiClientProvider = Provider<ApiClient>((ref) {
+  final client = _sharedSessionClient(ref, AppConfig.aiUrl);
+  final store = ref.watch(developerTokenStoreProvider);
+  client.dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        final token = await store.read();
+        if (token != null && token.isNotEmpty) options.headers['X-Developer-Token'] = token;
+        handler.next(options);
+      },
+    ),
+  );
+  return client;
+});
+
+final aiRepositoryProvider = Provider<AiRepository>((ref) => AiRepository(ref.watch(aiApiClientProvider)));
 
 final developerClientProvider = Provider<ServiceClient>((ref) {
   final store = ref.watch(developerTokenStoreProvider);

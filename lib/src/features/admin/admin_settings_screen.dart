@@ -33,6 +33,12 @@ class AdminSettingsScreen extends ConsumerWidget {
                 subtitle: 'Addresses, limits and feature switches for accounts, wallet, listings, property management and messages. Saved here instead of in .env.',
                 onTap: () => context.push('/admin/services'),
               ),
+              MenuTile(
+                icon: Icons.auto_awesome_rounded,
+                title: 'Premisave AI',
+                subtitle: 'Choose Claude, DeepSeek or OpenAI, set the API keys and decide what the agent may do.',
+                onTap: () => context.push('/admin/ai'),
+              ),
             ],
           ),
           const SectionHeader('Calls'),

@@ -343,6 +343,7 @@ The app reads its settings at build time with `--dart-define`, and `AppConfig` i
 | `PROPERTY_URL` | Where the property management service lives | `http://localhost:8085`, or `http://10.0.2.2:8085` on the Android emulator |
 | `C2B_URL` | Where the C2B Hakikisha service lives | `http://localhost:8090`, or `http://10.0.2.2:8090` on the Android emulator |
 | `DEVELOPER_URL` | Where the developer service lives | `http://localhost:8091`, or `http://10.0.2.2:8091` on the Android emulator |
+| `AI_URL` | Where the Premisave AI service lives | `http://localhost:8092`, or `http://10.0.2.2:8092` on the Android emulator |
 | `GROUP_INVITE_BASE_URL` | The address shown in group invite links and QR codes | `https://premisave.com/join` |
 | `GOOGLE_SERVER_CLIENT_ID`, `GOOGLE_CLIENT_ID` | Google sign in | The project's own web client |
 | `GITHUB_CLIENT_ID`, `GITHUB_REDIRECT_URI` | GitHub sign in, and the code flow on Linux and Windows | Client built in, redirect `http://localhost:3000/auth.html` in debug builds |

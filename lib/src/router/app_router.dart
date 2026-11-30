@@ -77,6 +77,8 @@ import '../features/security/security_events_screen.dart';
 import '../features/security/sessions_screen.dart';
 import '../features/security/sign_in_history_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/ai/ai_screen.dart';
+import '../features/ai/ai_settings_screen.dart';
 import '../features/review/applications_hub.dart';
 import '../features/review/review_detail_screen.dart';
 import '../roles/permissions.dart';
@@ -240,6 +242,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/explore', pageBuilder: (_, s) => tabPage(s, const ExploreScreen())),
           GoRoute(path: '/more', pageBuilder: (_, s) => tabPage(s, const MorePage())),
+          GoRoute(path: '/ai', pageBuilder: (_, s) => tabPage(s, const AiScreen())),
           GoRoute(path: '/bookings', pageBuilder: (_, s) => tabPage(s, const ClientBookingsHub())),
           GoRoute(path: '/wallet', pageBuilder: (_, s) => tabPage(s, const WalletHub())),
           GoRoute(path: '/listings', pageBuilder: (_, s) => tabPage(s, const OwnerListingsHub())),
@@ -344,6 +347,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: ':id', pageBuilder: (_, s) => detailPage(s, ServiceSettingsScreen(serviceId: s.pathParameters['id']!))),
             ],
           ),
+          GoRoute(path: '/admin/ai', pageBuilder: (_, s) => detailPage(s, const AiSettingsScreen())),
           GoRoute(path: '/admin/storage', pageBuilder: (_, s) => detailPage(s, const AdminStorageSettingsScreen())),
           GoRoute(
             path: '/admin/audit',

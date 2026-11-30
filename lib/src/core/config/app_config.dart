@@ -21,6 +21,7 @@ class AppConfig {
   static const String _envPropertyUrl = String.fromEnvironment('PROPERTY_URL');
   static const String _envC2bUrl = String.fromEnvironment('C2B_URL');
   static const String _envDeveloperUrl = String.fromEnvironment('DEVELOPER_URL');
+  static const String _envAiUrl = String.fromEnvironment('AI_URL');
   static const String _envGeocoderUrl = String.fromEnvironment('GEOCODER_URL');
   static const String _envMapTileUrl = String.fromEnvironment('MAP_TILE_URL');
   static const String _envMapsAndroid = String.fromEnvironment('GOOGLE_MAPS_ANDROID_KEY');
@@ -113,6 +114,9 @@ class AppConfig {
 
   /// Developer service: the developer portal API. It has its own accounts. Default port 8091.
   static String get developerUrl => _serviceUrl(_envDeveloperUrl, 8091);
+
+  /// The Premisave AI service (agent chat and its settings).
+  static String get aiUrl => _serviceUrl(_envAiUrl, 8092);
 
   /// The live updates address: the messenger URL with http turned into ws.
   static String get messengerSocketUrl => '${messengerUrl.replaceFirst(RegExp('^http', caseSensitive: false), 'ws')}/ws-messenger';

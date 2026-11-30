@@ -42,6 +42,7 @@ If you are unsure whether something is public, ask: *would it matter if anyone w
 | `PROPERTY_URL` | Address of the property management service | A default for the platform: `http://localhost:8085`, or `http://10.0.2.2:8085` on the Android emulator |
 | `C2B_URL` | Address of the C2B Hakikisha service | A default for the platform: `http://localhost:8090`, or `http://10.0.2.2:8090` on the Android emulator |
 | `DEVELOPER_URL` | Address of the developer service | A default for the platform: `http://localhost:8091`, or `http://10.0.2.2:8091` on the Android emulator |
+| `AI_URL` | Address of the Premisave AI service | A default for the platform: `http://localhost:8092`, or `http://10.0.2.2:8092` on the Android emulator |
 | `GROUP_INVITE_BASE_URL` | Start of the group invite links the app shows when the server does not send a full link, for example `https://premisave.com/join` | `https://premisave.com/join` |
 | `SUPPORT_EMAIL` | The address shown on help and contact screens | A development address. **Set it for production** |
 
