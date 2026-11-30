@@ -154,6 +154,7 @@ class _MerchantTabState extends ConsumerState<MerchantTab> {
                     'source',
                     'requiredDocuments',
                     'pendingDocuments',
+                    'missingItems',
                     'returnItems',
                     'missing',
                     'readyToSubmit',

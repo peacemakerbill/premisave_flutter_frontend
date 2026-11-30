@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/brand.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/palette.dart';
+import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/place.dart';
 import '../../data/models/technician_models.dart';
@@ -350,13 +351,17 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
               title: 'Budget',
               children: <Widget>[
                 PTextField(
-                  label: 'Your budget (optional)',
+                  label: 'Your budget in $platformCurrency (optional)',
                   controller: _budget,
                   optional: true,
                   hint: 'The technician still sends their own price',
+                  helper: 'Amounts are in $platformCurrency, the currency your wallet and payments use.',
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  prefixIcon: Icons.payments_outlined,
+                  prefixWidget: Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(platformCurrency, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: pal.accent)),
+                  ),
                 ),
               ],
             ),

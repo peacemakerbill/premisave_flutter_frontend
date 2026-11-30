@@ -153,8 +153,8 @@ List<ItemAction> merchantApplicationActions(WalletRepository repo, VoidCallback 
       done: 'Director removed',
     ),
     ItemAction(
-      'Upload documents',
-      Icons.upload_file_outlined,
+      'Documents',
+      Icons.folder_open_outlined,
       title: 'Documents',
       visible: _editable,
       page: (item) => _UploadPage(repo: repo, application: item, onDone: changed),
@@ -218,18 +218,29 @@ Widget merchantApplicationCard(BuildContext context, Json m, VoidCallback onTap)
             children: <Widget>[
               Icon(status == 'RETURNED' ? Icons.reply_rounded : Icons.edit_note_rounded, size: 16, color: Brand.warning),
               const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  status == 'RETURNED' ? 'Changes were asked for. Open it to answer and submit again.' : 'Draft. Open it to finish the form, add documents and submit.',
-                  style: TextStyle(fontSize: 12, color: context.mutedColor),
-                ),
-              ),
+              Expanded(child: Text(_nextStep(m, status, pending), style: TextStyle(fontSize: 12, color: context.mutedColor))),
             ],
           ),
         ],
       ],
     ),
   );
+}
+
+/// What the person has to do next on an application they can still change, in the words of what is actually left. The
+/// service sends how many form items are missing and which documents are pending; without them the words stay general.
+String _nextStep(Json m, String status, List<String> pending) {
+  final items = m['missingItems'] is num ? (m['missingItems'] as num).toInt() : null;
+  final known = items != null || m['pendingDocuments'] is List;
+  final returned = status == 'RETURNED';
+  if (!known) return returned ? 'Changes were asked for. Open it to answer and submit again.' : 'Open it to continue the application.';
+  final form = items ?? 0;
+  final docs = pending.length;
+  final docWords = docs == 1 ? 'the missing document' : 'the $docs missing documents';
+  if (form > 0 && docs > 0) return 'Next: finish the business details, then upload $docWords.';
+  if (form > 0) return 'Next: finish the business details ($form ${form == 1 ? 'item' : 'items'} left).';
+  if (docs > 0) return 'Next: upload $docWords.';
+  return returned ? 'Everything asked for is in. Open it to answer the reviewer and submit again.' : 'Everything is filled in. Open it and submit it for review.';
 }
 
 class _NumberStrip extends StatelessWidget {

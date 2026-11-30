@@ -656,18 +656,12 @@ class _Header extends StatelessWidget {
         ? 'Nothing more is needed here. You can still add extras.'
         : 'Choose a file for each one, then upload them together. Or upload one now and carry on later.';
     final frac = total == 0 ? (uploaded > 0 ? 1.0 : 0.0) : done / total;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
+    // The same living background as the wallet card: a slowly turning colour, drifting glows and a gliding pattern.
+    return AnimatedHeroCard(
+      color: base,
+      radius: context.radius(20),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(context.radius(20)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[base, Color.lerp(base, Colors.black, 0.32) ?? base],
-        ),
-        boxShadow: <BoxShadow>[BoxShadow(color: base.op(0.28), blurRadius: 22, offset: const Offset(0, 10))],
-      ),
+      pattern: complete ? PatternKind.rings : PatternKind.lattice,
       child: Row(
         children: <Widget>[
           TweenAnimationBuilder<double>(
