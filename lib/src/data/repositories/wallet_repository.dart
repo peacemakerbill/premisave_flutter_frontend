@@ -287,7 +287,7 @@ class WalletRepository {
 
   Future<Map<String, dynamic>> financeSummary() async => unwrapMap(await _api.get('/admin/finance/reports/summary'));
 
-  Future<List<Map<String, dynamic>>> adminWallets() async => rows(await _api.get('/admin/wallet/wallets', query: <String, dynamic>{'size': 50}));
+  Future<List<Map<String, dynamic>>> adminWallets() async => rows(await _api.get('/admin/wallet/wallets', query: <String, dynamic>{'size': 50, 'sort': 'createdAt,desc'}));
 
   Future<List<Map<String, dynamic>>> searchWallets(String query) async =>
       rows(await _api.get('/admin/wallet/wallets/search', query: <String, dynamic>{'query': query}));

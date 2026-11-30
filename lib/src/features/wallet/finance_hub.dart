@@ -9,11 +9,11 @@ import '../../state/providers.dart';
 import '../overview/finance/finance_overview.dart';
 import '../shared/ask_then_show.dart';
 import '../shared/hub.dart';
-import '../shared/person_widgets.dart';
 import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/sort_bar.dart';
+import 'admin_wallet_view.dart';
 import 'callbacks_view.dart';
 import 'flow_card.dart';
 import 'merchant_review.dart';
@@ -176,9 +176,10 @@ class _AdminWalletsTabState extends ConsumerState<AdminWalletsTab> {
 
     return _Filtered(
       key: ValueKey<int>(_bump),
-      filters: const <FieldSpec>[FieldSpec('query', 'Search by name or email')],
+      filters: const <FieldSpec>[FieldSpec('query', 'Search by email, phone number or id')],
+      hidden: adminWalletShownKeys,
       load: (f) {
-        final q = (f['query'] as String?) ?? '';
+        final q = ((f['query'] as String?) ?? '').trim();
         return q.isEmpty ? repo.adminWallets() : repo.searchWallets(q);
       },
       detail: (m) => repo.adminWallet(uid(m)),
@@ -186,8 +187,8 @@ class _AdminWalletsTabState extends ConsumerState<AdminWalletsTab> {
       icon: Icons.account_balance_wallet_outlined,
       row: RowView(
         icon: Icons.account_balance_wallet_outlined,
-        leading: (context, m) => walletRowLeading(context, m, Icons.account_balance_wallet_outlined),
-        header: walletRowHeader,
+        card: adminWalletCard,
+        header: adminWalletHeader,
         title: (m) => pick(m, <String>['accountNumber', 'email', 'userName', 'userId'], 'Wallet'),
         subtitle: (m) => pick(m, <String>['userName', 'fullName']),
         status: (m) => m['frozen'] == true ? 'FROZEN' : null,
