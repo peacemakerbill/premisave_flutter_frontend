@@ -482,11 +482,18 @@ class PDateField extends StatelessWidget {
           borderRadius: BorderRadius.circular(context.radius(Brand.radiusSmall + 2)),
           onTap: () async {
             final now = DateTime.now();
+            final first = DateUtils.dateOnly(firstDate ?? DateTime(1900));
+            final last = DateUtils.dateOnly(lastDate ?? DateTime(now.year + 30));
+            // The picker refuses to open when the day it starts on is outside the allowed days. A field that only allows
+            // days from today on has no business starting thirty years ago, so the start is pulled into the range.
+            var start = DateUtils.dateOnly(value ?? initialDate ?? DateTime(now.year - 30, now.month, now.day));
+            if (start.isBefore(first)) start = first;
+            if (start.isAfter(last)) start = last;
             final picked = await showDatePicker(
               context: context,
-              initialDate: value ?? initialDate ?? DateTime(now.year - 30, now.month, now.day),
-              firstDate: firstDate ?? DateTime(1900),
-              lastDate: lastDate ?? DateTime(now.year + 30),
+              initialDate: start,
+              firstDate: first,
+              lastDate: last,
             );
             if (picked != null) onChanged(picked);
           },

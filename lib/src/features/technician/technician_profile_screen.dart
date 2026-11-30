@@ -17,7 +17,7 @@ import 'request_job_sheet.dart';
 import 'technician_widgets.dart';
 
 /// A technician as a customer sees them: who they are, how they are rated, what they do and charge, what customers said,
-/// with the buttons to ask for a job, message or call.
+/// with the buttons to request a quote, message or call.
 class TechnicianProfileScreen extends ConsumerWidget {
   const TechnicianProfileScreen({super.key, required this.userId, this.draft = const JobDraft(), this.lat, this.lng});
 
@@ -87,7 +87,7 @@ class TechnicianProfileScreen extends ConsumerWidget {
                         spacing: 10,
                         runSpacing: 10,
                         children: <Widget>[
-                          if (meta.hasValue) PButton(label: 'Ask for a job', icon: Icons.send_rounded, onPressed: () => showRequestJobSheet(context, technician: t, meta: meta.value!, draft: draft)),
+                          if (meta.hasValue) PButton(label: 'Request a quote', icon: Icons.request_quote_outlined, onPressed: () => showRequestJobSheet(context, technician: t, meta: meta.value!, draft: draft)),
                           PButton(label: 'Message', icon: Icons.chat_bubble_outline_rounded, kind: PButtonKind.outline, onPressed: () => messageOtherParty(context, ref, t.userId)),
                           PButton(label: 'Call', icon: Icons.call_outlined, kind: PButtonKind.outline, onPressed: () => callOtherParty(context, ref, t.userId, CallMedia.audio)),
                         ],

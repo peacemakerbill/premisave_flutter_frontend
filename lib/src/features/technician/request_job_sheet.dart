@@ -65,7 +65,7 @@ class JobDraft {
   }
 }
 
-/// The form a customer fills in to ask a technician for a job. Opens the job when sent.
+/// The form a customer fills in to request a quote from a technician. Opens the job when sent.
 Future<void> showRequestJobSheet(BuildContext context, {required TechnicianProfile technician, required TechMeta meta, JobDraft draft = const JobDraft()}) {
   return showCenteredSheet<void>(
     context: context,
@@ -178,113 +178,303 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     }
   }
 
+  /// Sets the preferred day from one of the quick buttons.
+  void _pickDay(DateTime day) => setState(() => _when = DateUtils.dateOnly(day));
+
   @override
   Widget build(BuildContext context) {
     final t = widget.technician;
     final d = widget.draft;
     final first = t.fullName.split(' ').first;
     final pal = context.pal;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final tomorrow = today.add(const Duration(days: 1));
+    // The coming Saturday, or today when it is one.
+    final weekend = today.add(Duration(days: (DateTime.saturday - today.weekday) % 7));
+    bool isDay(DateTime day) => _when != null && DateUtils.isSameDay(_when, day);
+
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                UserAvatar(initials: t.initials, imageUrl: t.profilePictureUrl, size: 46),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text('Ask $first for a job', style: context.display(size: 21, weight: FontWeight.w800, spacing: -0.5)),
-                      RatingStars(value: t.ratingAverage, count: t.ratingCount, size: 14),
-                    ],
+            AnimatedHeroCard(
+              radius: context.radius(20),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.all(2.5),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                    child: UserAvatar(initials: t.initials, imageUrl: t.profilePictureUrl, size: 50),
                   ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('Request a quote', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white.op(0.78))),
+                        const SizedBox(height: 1),
+                        Text(t.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.display(size: 21, weight: FontWeight.w800, spacing: -0.5, color: Colors.white)),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                          child: RatingStars(value: t.ratingAverage, count: t.ratingCount, size: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _Note(icon: Icons.verified_user_outlined, text: '$first replies with a price. Agree it, or talk it over by message or call first. You pay only after the work is done.'),
+            const SizedBox(height: 14),
+            if (_error != null) ...<Widget>[InlineMessage(_error!, kind: MessageKind.error), const SizedBox(height: 12)],
+            _Section(
+              icon: Icons.handyman_outlined,
+              title: 'The job',
+              children: <Widget>[
+                PSelectField<String>(
+                  label: 'Kind of work',
+                  hint: 'Choose',
+                  value: _category,
+                  options: <PChoice<String>>[for (final c in t.categories) PChoice<String>(c, widget.meta.categoryLabel(c))],
+                  onChanged: (v) => setState(() => _category = v),
+                ),
+                const SizedBox(height: 14),
+                PTextField(label: 'What needs doing?', controller: _title, hint: 'For example Kitchen tap is leaking', maxLength: 120, prefixIcon: Icons.build_outlined, textCapitalization: TextCapitalization.sentences),
+                const SizedBox(height: 14),
+                PTextField(label: 'Details', controller: _description, optional: true, hint: 'What you see, when it started, how to get in', minLines: 3, maxLines: 6, maxLength: 1500, textCapitalization: TextCapitalization.sentences),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _Section(
+              icon: Icons.schedule_rounded,
+              title: 'When',
+              children: <Widget>[
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final tiles = <Widget>[
+                      for (final u in const <(String, String, String, IconData)>[
+                        ('URGENT', 'As soon as possible', 'Today if you can', Icons.bolt_rounded),
+                        ('NORMAL', 'This week', 'In the next few days', Icons.event_available_rounded),
+                        ('LOW', 'Whenever suits', 'No rush', Icons.schedule_rounded),
+                      ])
+                        _ChoiceTile(
+                          icon: u.$4,
+                          title: u.$2,
+                          subtitle: u.$3,
+                          color: u.$1 == 'URGENT' ? pal.bad : pal.accent,
+                          selected: _urgency == u.$1,
+                          onTap: () => setState(() => _urgency = u.$1),
+                        ),
+                    ];
+                    if (box.maxWidth < 460) {
+                      return Column(children: <Widget>[for (final tile in tiles) Padding(padding: const EdgeInsets.only(bottom: 8), child: tile)]);
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (var i = 0; i < tiles.length; i++) ...<Widget>[if (i > 0) const SizedBox(width: 8), Expanded(child: tiles[i])],
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text('Preferred day', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.mutedColor)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    ChoiceChip(label: const Text('Today'), selected: isDay(today), onSelected: (_) => _pickDay(today)),
+                    ChoiceChip(label: const Text('Tomorrow'), selected: isDay(tomorrow), onSelected: (_) => _pickDay(tomorrow)),
+                    if (!DateUtils.isSameDay(weekend, today)) ChoiceChip(label: const Text('This Saturday'), selected: isDay(weekend), onSelected: (_) => _pickDay(weekend)),
+                    if (_when != null) ActionChip(avatar: const Icon(Icons.close_rounded, size: 16), label: const Text('Clear'), onPressed: () => setState(() => _when = null)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                PDateField(
+                  label: 'Or pick another day',
+                  optional: true,
+                  value: _when,
+                  firstDate: today,
+                  lastDate: today.add(const Duration(days: 365)),
+                  initialDate: today,
+                  onChanged: (v) => setState(() => _when = v),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text('$first will reply with a price. You can agree it, or talk it over by message or call first. You pay only after the work is done.', style: TextStyle(fontSize: 13, height: 1.4, color: context.mutedColor)),
-            const SizedBox(height: 16),
-            if (_error != null) ...<Widget>[InlineMessage(_error!, kind: MessageKind.error), const SizedBox(height: 12)],
-            PSelectField<String>(
-              label: 'Kind of work',
-              hint: 'Choose',
-              value: _category,
-              options: <PChoice<String>>[for (final c in t.categories) PChoice<String>(c, widget.meta.categoryLabel(c))],
-              onChanged: (v) => setState(() => _category = v),
-            ),
-            const SizedBox(height: 14),
-            PTextField(label: 'What needs doing?', controller: _title, hint: 'For example Kitchen tap is leaking', maxLength: 120, prefixIcon: Icons.build_outlined, textCapitalization: TextCapitalization.sentences),
-            const SizedBox(height: 14),
-            PTextField(label: 'Details', controller: _description, optional: true, hint: 'What you see, when it started, how to get in', minLines: 3, maxLines: 6, maxLength: 1500, textCapitalization: TextCapitalization.sentences),
-            const SizedBox(height: 14),
-            Text('How soon?', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: context.mutedColor)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            const SizedBox(height: 12),
+            _Section(
+              icon: Icons.place_outlined,
+              title: 'Where',
               children: <Widget>[
-                for (final u in const <(String, String, IconData)>[('URGENT', 'As soon as possible', Icons.bolt_rounded), ('NORMAL', 'This week', Icons.event_rounded), ('LOW', 'Whenever suits', Icons.schedule_rounded)])
-                  ChoiceChip(
-                    avatar: Icon(u.$3, size: 17),
-                    label: Text(u.$2),
-                    selected: _urgency == u.$1,
-                    selectedColor: u.$1 == 'URGENT' ? pal.bad.op(0.15) : pal.accentSoft,
-                    onSelected: (_) => setState(() => _urgency = u.$1),
+                if (d.maintenanceId != null)
+                  const InlineMessage('The place comes from your maintenance request.')
+                else ...<Widget>[
+                  AddressSearchField(
+                    controller: _address,
+                    label: 'Where is the work?',
+                    hint: 'Street, building or area',
+                    prefixIcon: Icons.place_outlined,
+                    onPlace: (Place p) => setState(() {
+                      _lat = p.latitude;
+                      _lng = p.longitude;
+                    }),
                   ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            PDateField(label: 'Preferred day', optional: true, value: _when, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)), onChanged: (v) => setState(() => _when = v)),
-            const SizedBox(height: 14),
-            PTextField(
-              label: 'Your budget (optional)',
-              controller: _budget,
-              optional: true,
-              hint: 'The technician still sends their own price',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-              prefixIcon: Icons.payments_outlined,
-            ),
-            const SizedBox(height: 14),
-            if (d.maintenanceId != null)
-              const InlineMessage('The place comes from your maintenance request.')
-            else ...<Widget>[
-              AddressSearchField(
-                controller: _address,
-                label: 'Where is the work?',
-                hint: 'Street, building or area',
-                prefixIcon: Icons.place_outlined,
-                onPlace: (Place p) => setState(() {
-                  _lat = p.latitude;
-                  _lng = p.longitude;
-                }),
-              ),
-              Row(
-                children: <Widget>[
-                  TextButton.icon(
-                    onPressed: _locating ? null : _here,
-                    icon: _locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location_rounded, size: 18),
-                    label: const Text('Use my current location'),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      TextButton.icon(
+                        onPressed: _locating ? null : _here,
+                        icon: _locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location_rounded, size: 18),
+                        label: const Text('Use my current location'),
+                      ),
+                      if (_lat != null) Icon(Icons.check_circle_rounded, size: 18, color: pal.good),
+                    ],
                   ),
-                  if (_lat != null) Icon(Icons.check_circle_rounded, size: 18, color: pal.good),
                 ],
-              ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                PButton(label: 'Cancel', kind: PButtonKind.text, onPressed: () => Navigator.of(context).pop()),
-                const SizedBox(width: 8),
-                PButton(label: 'Send request', icon: Icons.send_rounded, loading: _sending, onPressed: _send),
               ],
             ),
+            const SizedBox(height: 12),
+            _Section(
+              icon: Icons.payments_outlined,
+              title: 'Budget',
+              children: <Widget>[
+                PTextField(
+                  label: 'Your budget (optional)',
+                  controller: _budget,
+                  optional: true,
+                  hint: 'The technician still sends their own price',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                  prefixIcon: Icons.payments_outlined,
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            PButton(label: 'Send request to $first', icon: Icons.send_rounded, expand: true, loading: _sending, onPressed: _send),
+            const SizedBox(height: 4),
+            Center(child: PButton(label: 'Cancel', kind: PButtonKind.text, onPressed: () => Navigator.of(context).pop())),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A short reassuring line with an icon.
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Icon(icon, size: 18, color: context.pal.good),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: TextStyle(fontSize: 13, height: 1.4, color: context.mutedColor))),
+      ],
+    );
+  }
+}
+
+/// One block of the form with a heading and an icon.
+class _Section extends StatelessWidget {
+  const _Section({required this.icon, required this.title, required this.children});
+
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: pal.panel2.op(0.5),
+        borderRadius: BorderRadius.circular(context.radius(18)),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: pal.accentSoft, borderRadius: BorderRadius.circular(context.radius(9))),
+                child: Icon(icon, size: 17, color: pal.accent),
+              ),
+              const SizedBox(width: 10),
+              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// A big tappable choice with an icon, a title and a line under it.
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({required this.icon, required this.title, required this.subtitle, required this.color, required this.selected, required this.onTap});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(context.radius(14)),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+          decoration: BoxDecoration(
+            color: selected ? color.op(0.12) : pal.panel,
+            borderRadius: BorderRadius.circular(context.radius(14)),
+            border: Border.all(color: selected ? color : context.borderColor, width: selected ? 1.6 : 1),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(icon, size: 22, color: selected ? color : context.mutedColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: selected ? color : pal.ink)),
+                    const SizedBox(height: 1),
+                    Text(subtitle, style: TextStyle(fontSize: 11.5, color: context.mutedColor)),
+                  ],
+                ),
+              ),
+              if (selected) Icon(Icons.check_circle_rounded, size: 18, color: color),
+            ],
+          ),
         ),
       ),
     );

@@ -243,7 +243,17 @@ class _TechnicianFinderState extends ConsumerState<TechnicianFinder> {
               card: c,
               categoryNames: meta.valueOrNull?.categoryLabel ?? techCategoryName,
               onTap: () => _open(c),
-              trailing: meta.hasValue ? IconButton.filledTonal(tooltip: 'Ask for a job', onPressed: () => _ask(c, meta.value!), icon: const Icon(Icons.send_rounded, size: 20)) : null,
+              trailing: meta.hasValue
+                  ? Tooltip(
+                      message: 'Request a quote',
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _ask(c, meta.value!),
+                        icon: const Icon(Icons.request_quote_outlined, size: 18),
+                        label: const Text('Request', style: TextStyle(fontWeight: FontWeight.w800)),
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      ),
+                    )
+                  : null,
             ),
           if (_hasMore)
             Center(child: PButton(label: 'Show more', kind: PButtonKind.outline, loading: _loadingMore, onPressed: () { _page += 1; _load(); })),

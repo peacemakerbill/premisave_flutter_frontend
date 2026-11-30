@@ -463,7 +463,7 @@ class _FormState extends ConsumerState<_Form> {
         _Section(
           icon: Icons.person_outline_rounded,
           title: 'About you',
-          subtitle: 'Customers read this before they ask you for a job.',
+          subtitle: 'Customers read this before they request a quote from you.',
           child: Column(
             children: <Widget>[
               PTextField(label: 'Headline', controller: _headline, hint: 'For example Licensed plumber, 8 years, fast call-outs', maxLength: 100, prefixIcon: Icons.title_rounded),
