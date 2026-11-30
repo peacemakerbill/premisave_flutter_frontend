@@ -14,7 +14,7 @@ import '../../data/repositories/technician_repository.dart';
 import '../../state/session_controller.dart';
 import '../shared/document_uploader.dart';
 import '../../state/technician_providers.dart';
-import '../application/application_widgets.dart' show showImagePreview;
+import '../application/application_widgets.dart' show openApplicationDocument;
 import '../places/address_search_field.dart';
 import '../places/device_position.dart';
 import 'skills_editor.dart';
@@ -421,11 +421,7 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   void _view(TechDocument d) {
-    if (d.isImage) {
-      showImagePreview(context, d.fileName, () => _repo.downloadMyDocument(d.id));
-    } else {
-      showToast(context, 'PDF documents are kept for our reviewers. ${d.fileName} is uploaded.');
-    }
+    openApplicationDocument(context, key: 'tech-doc:${d.id}', name: d.fileName, load: () => _repo.downloadMyDocument(d.id));
   }
 
   // ----------------------------------------------------------------- build
@@ -788,6 +784,24 @@ class _StatusState extends ConsumerState<_Status> {
             ],
           ),
         ),
+        if (a.documents.isNotEmpty) ...<Widget>[
+          const SectionHeader('Documents'),
+          PCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: <Widget>[
+                for (final d in a.documents)
+                  ListTile(
+                    leading: Icon(d.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined, color: pal.accent),
+                    title: Text(d.typeLabel.isEmpty ? sentence(d.type) : d.typeLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text('${d.description == null ? '' : '${d.description} · '}${d.fileName}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Icon(Icons.visibility_outlined, color: context.mutedColor),
+                    onTap: () => openApplicationDocument(context, key: 'tech-doc:${d.id}', name: d.fileName, load: () => ref.read(technicianRepositoryProvider).downloadMyDocument(d.id)),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (a.events.isNotEmpty) ...<Widget>[
           const SectionHeader('What happened'),
           PCard(

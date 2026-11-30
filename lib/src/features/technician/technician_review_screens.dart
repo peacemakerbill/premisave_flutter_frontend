@@ -13,7 +13,7 @@ import '../../roles/permissions.dart';
 import '../../roles/role_registry.dart';
 import '../../state/session_controller.dart';
 import '../../state/technician_providers.dart';
-import '../application/application_widgets.dart' show showImagePreview;
+import '../application/application_widgets.dart' show openApplicationDocument;
 import 'technician_widgets.dart';
 
 /// Staff: the technician applications waiting for review, with counters that open filtered lists.
@@ -405,15 +405,14 @@ class _Doc extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.read(technicianRepositoryProvider);
+    void open() => openApplicationDocument(context, key: 'tech-staff-doc:$applicationId:${doc.id}', name: doc.fileName, load: () => repo.downloadStaffDocument(applicationId, doc.id));
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(doc.isImage ? Icons.image_outlined : Icons.picture_as_pdf_outlined),
       title: Text(doc.typeLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
       subtitle: Text('${doc.description == null ? '' : '${doc.description} · '}${doc.fileName}'),
-      trailing: doc.isImage
-          ? TextButton(onPressed: () => showImagePreview(context, doc.fileName, () => repo.downloadStaffDocument(applicationId, doc.id)), child: const Text('View'))
-          : const Text('PDF'),
-      onTap: doc.isImage ? () => showImagePreview(context, doc.fileName, () => repo.downloadStaffDocument(applicationId, doc.id)) : null,
+      trailing: TextButton(onPressed: open, child: const Text('View')),
+      onTap: open,
     );
   }
 }

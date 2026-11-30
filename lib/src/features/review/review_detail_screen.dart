@@ -230,7 +230,7 @@ class _ReviewDetailScreenState extends ConsumerState<ReviewDetailScreen> {
               DocumentList(
                 documents: a.documents,
                 onReview: a.isFinal || a.isDraft ? null : (d) => _reviewDocument(a, d),
-                onPreview: (d) => showImagePreview(context, d.fileName, () => _repo.staffDownloadDocument(a.id, d.id)),
+                onPreview: (d) => openApplicationDocument(context, key: 'staff-app-doc:${a.id}:${d.id}', name: d.fileName, load: () => _repo.staffDownloadDocument(a.id, d.id)),
               ),
               if (a.readiness.issues.isNotEmpty) ...<Widget>[
                 const SectionHeader('Open issues'),

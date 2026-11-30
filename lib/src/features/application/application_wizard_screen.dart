@@ -84,7 +84,7 @@ class _ReadOnlyView extends ConsumerWidget {
         const SectionHeader('Documents'),
         DocumentList(
           documents: app.documents,
-          onPreview: (d) => showImagePreview(context, d.fileName, () => ref.read(applicationRepositoryProvider).downloadDocument(app.id, d.id)),
+          onPreview: (d) => openApplicationDocument(context, key: 'app-doc:${app.id}:${d.id}', name: d.fileName, load: () => ref.read(applicationRepositoryProvider).downloadDocument(app.id, d.id)),
         ),
         const SectionHeader('Timeline'),
         ApplicationTimeline(events: app.timeline),
@@ -599,7 +599,7 @@ class _WizardBodyState extends ConsumerState<_WizardBody> {
             ),
         ],
         upload: _sendDocument,
-        onView: (f) => showImagePreview(context, f.name, () => ref.read(applicationRepositoryProvider).downloadDocument(_app.id, f.id)),
+        onView: (f) => openApplicationDocument(context, key: 'app-doc:${_app.id}:${f.id}', name: f.name, load: () => ref.read(applicationRepositoryProvider).downloadDocument(_app.id, f.id)),
         onRemove: _removeDocument,
         extensions: extensions,
         maxBytes: limits.maxFileSizeBytes,

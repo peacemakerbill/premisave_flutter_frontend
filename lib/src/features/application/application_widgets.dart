@@ -2,12 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/application_models.dart';
 import '../shared/document_uploader.dart' show PendingDocumentsBanner;
+import '../shared/media_viewer.dart' show openProtectedFile;
 
 Color statusTint(String? hex) => colorFromHex(hex, fallback: Brand.muted);
 
@@ -185,6 +185,7 @@ class DocumentList extends StatelessWidget {
         for (final d in documents) ...<Widget>[
           PCard(
             padding: const EdgeInsets.all(14),
+            onTap: onPreview == null ? null : () => onPreview!(d),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -194,7 +195,7 @@ class DocumentList extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(color: _docColor(d).op(0.12), borderRadius: BorderRadius.circular(11)),
-                      child: Icon(d.isImage ? Icons.image_outlined : Icons.description_outlined, color: _docColor(d), size: 21),
+                      child: Icon(d.isImage ? Icons.image_outlined : ((d.mimeType ?? '').contains('pdf') ? Icons.picture_as_pdf_outlined : Icons.description_outlined), color: _docColor(d), size: 21),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -219,8 +220,8 @@ class DocumentList extends StatelessWidget {
                     child: Wrap(
                       spacing: 4,
                       children: <Widget>[
-                        if (onPreview != null && d.isImage)
-                          TextButton.icon(onPressed: () => onPreview!(d), icon: const Icon(Icons.visibility_outlined, size: 17), label: const Text('Preview')),
+                        if (onPreview != null)
+                          TextButton.icon(onPressed: () => onPreview!(d), icon: const Icon(Icons.visibility_outlined, size: 17), label: const Text('View')),
                         if (onReview != null)
                           TextButton.icon(onPressed: () => onReview!(d), icon: const Icon(Icons.rule_rounded, size: 17), label: const Text('Review')),
                         if (onDelete != null && !d.verified)
@@ -244,49 +245,18 @@ class DocumentList extends StatelessWidget {
   Color _docColor(DocumentView d) => d.verified ? Brand.success : (d.rejected ? Brand.danger : Brand.warning);
 }
 
-/// Shows an image document full screen.
-Future<void> showImagePreview(BuildContext context, String title, Future<Uint8List> Function() load) {
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: Colors.black,
-      insetPadding: const EdgeInsets.all(12),
-      child: Stack(
-        children: <Widget>[
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 240, minWidth: 240),
-            child: FutureBuilder<Uint8List>(
-              future: load(),
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const SizedBox(height: 280, child: Center(child: CircularProgressIndicator(color: Brand.gold)));
-                }
-                if (snap.hasError) {
-                  return SizedBox(
-                    height: 280,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(ApiException.from(snap.error!).message, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center),
-                      ),
-                    ),
-                  );
-                }
-                return InteractiveViewer(child: Image.memory(snap.data!, fit: BoxFit.contain));
-              },
-            ),
-          ),
-          Positioned(
-            top: 4,
-            right: 4,
-            child: IconButton(
-              tooltip: 'Close',
-              icon: const Icon(Icons.close_rounded, color: Colors.white),
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+/// Opens an uploaded document in the shared viewer: photos zoom and pan, PDFs scroll page by page. [key] names the file for
+/// the cache, so opening it again is instant.
+Future<void> openApplicationDocument(BuildContext context, {required String key, required String name, required Future<Uint8List> Function() load}) {
+  final lower = name.toLowerCase();
+  final String? mime = lower.endsWith('.pdf')
+      ? 'application/pdf'
+      : lower.endsWith('.png')
+          ? 'image/png'
+          : lower.endsWith('.webp')
+              ? 'image/webp'
+              : (lower.endsWith('.jpg') || lower.endsWith('.jpeg'))
+                  ? 'image/jpeg'
+                  : null;
+  return openProtectedFile(context, key: key, name: name, mime: mime, load: load);
 }
