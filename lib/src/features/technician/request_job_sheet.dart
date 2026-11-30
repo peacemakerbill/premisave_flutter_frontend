@@ -10,6 +10,8 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/place.dart';
 import '../../data/models/technician_models.dart';
+import '../../state/providers.dart' show listingRepositoryProvider;
+import '../../state/service_providers.dart' show walletProvider;
 import '../../state/technician_providers.dart';
 import '../places/address_search_field.dart';
 import '../places/device_position.dart';
@@ -100,9 +102,15 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
   bool _sending = false;
   String? _error;
 
+  /// The currency the budget is typed in: the one chosen on the wallet. Jobs are priced in [platformCurrency], so when
+  /// the wallet's currency differs, the amount is converted at today's rate before it is sent.
+  String _currency = platformCurrency;
+  double? _rate;
+
   @override
   void initState() {
     super.initState();
+    _loadWalletCurrency();
     final d = widget.draft;
     _title = TextEditingController(text: d.title ?? '');
     _description = TextEditingController(text: d.description ?? '');
@@ -123,6 +131,36 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     super.dispose();
   }
 
+  /// Reads the wallet's currency and its rate. Any failure leaves the budget in the platform currency.
+  Future<void> _loadWalletCurrency() async {
+    try {
+      final wallet = await ref.read(walletProvider.future);
+      final code = wallet.defaultCurrency.toUpperCase();
+      if (code == platformCurrency) return;
+      final res = await ref.read(listingRepositoryProvider).currencyRates();
+      if (res.base.toUpperCase() != platformCurrency) return;
+      final raw = res.rates[code];
+      final rate = raw is num ? raw.toDouble() : double.tryParse('$raw');
+      if (rate == null || rate <= 0 || !mounted) return;
+      setState(() {
+        _currency = code;
+        _rate = rate;
+      });
+    } catch (_) {
+      // No wallet yet, or no rate: the budget stays in the platform currency.
+    }
+  }
+
+  /// What is typed, as an amount in the currency jobs are priced in.
+  double? _budgetInPlatformCurrency() {
+    final typed = double.tryParse(_budget.text.trim().replaceAll(',', ''));
+    if (typed == null || typed <= 0) return null;
+    final rate = _rate;
+    if (rate == null) return typed;
+    final converted = double.parse((typed / rate).toStringAsFixed(2));
+    return converted < 0.01 ? 0.01 : converted;
+  }
+
   Future<void> _here() async {
     setState(() => _locating = true);
     try {
@@ -140,13 +178,21 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     }
   }
 
+  /// Under the budget field: which currency it is, and what the amount comes to in the currency jobs are priced in.
+  String _budgetHelper() {
+    if (_rate == null) return 'Amounts are in $_currency, the currency your wallet and payments use.';
+    final usd = _budgetInPlatformCurrency();
+    final base = 'In your wallet currency, $_currency. Jobs are priced in $platformCurrency.';
+    return usd == null ? base : '$base About ${formatMoney(usd, platformCurrency)} when sent.';
+  }
+
   Future<void> _send() async {
     final d = widget.draft;
     if (_category == null) return setState(() => _error = 'Choose the kind of work.');
     if (_title.text.trim().length < 3) return setState(() => _error = 'Give the job a short title, for example "Kitchen tap is leaking".');
     final placeKnown = d.maintenanceId != null || d.propertyId != null || (_lat != null && _lng != null) || _address.text.trim().isNotEmpty;
     if (!placeKnown) return setState(() => _error = 'Say where the work is: type an address or use your current location.');
-    final budget = double.tryParse(_budget.text.trim().replaceAll(',', ''));
+    final budget = _budgetInPlatformCurrency();
     setState(() {
       _error = null;
       _sending = true;
@@ -351,16 +397,25 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
               title: 'Budget',
               children: <Widget>[
                 PTextField(
-                  label: 'Your budget in $platformCurrency (optional)',
+                  label: 'Your budget in $_currency (optional)',
                   controller: _budget,
                   optional: true,
                   hint: 'The technician still sends their own price',
-                  helper: 'Amounts are in $platformCurrency, the currency your wallet and payments use.',
+                  helper: _budgetHelper(),
+                  onChanged: (_) => setState(() {}),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  prefixWidget: Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Text(platformCurrency, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: pal.accent)),
+                  prefixWidget: Align(
+                    alignment: Alignment.center,
+                    widthFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: pal.accent.op(0.12), borderRadius: BorderRadius.circular(99)),
+                        child: Text(_currency, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: pal.accent)),
+                      ),
+                    ),
                   ),
                 ),
               ],
