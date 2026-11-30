@@ -12,25 +12,26 @@ import '../../state/providers.dart';
 import 'ai_markdown.dart';
 
 /// Opens one report the agent wrote. A report can be Markdown, CSV, HTML, JSON or plain text. It is shown as text, never run.
-Future<void> showAiReport(BuildContext context, String id) {
+Future<void> showAiReport(BuildContext context, String id, [bool developer = false]) {
   return showCenteredSheet<void>(
     context: context,
     maxWidth: 760,
-    builder: (_) => _ReportView(id: id),
+    builder: (_) => _ReportView(id: id, developer: developer),
   );
 }
 
 class _ReportView extends ConsumerStatefulWidget {
-  const _ReportView({required this.id});
+  const _ReportView({required this.id, required this.developer});
 
   final String id;
+  final bool developer;
 
   @override
   ConsumerState<_ReportView> createState() => _ReportViewState();
 }
 
 class _ReportViewState extends ConsumerState<_ReportView> {
-  late Future<AiReport> _future = ref.read(aiRepositoryProvider).report(widget.id);
+  late Future<AiReport> _future = ref.read(aiRepositoryForProvider(widget.developer)).report(widget.id);
 
   List<List<String>> _csv(String text) {
     final rows = <List<String>>[];
@@ -117,7 +118,7 @@ class _ReportViewState extends ConsumerState<_ReportView> {
           return const SizedBox(height: 220, child: LoadingState());
         }
         if (snap.hasError) {
-          return SizedBox(height: 260, child: ErrorState(error: snap.error!, onRetry: () => setState(() => _future = ref.read(aiRepositoryProvider).report(widget.id))));
+          return SizedBox(height: 260, child: ErrorState(error: snap.error!, onRetry: () => setState(() => _future = ref.read(aiRepositoryForProvider(widget.developer)).report(widget.id))));
         }
         final r = snap.data!;
         return Column(
@@ -165,16 +166,18 @@ class _ReportViewState extends ConsumerState<_ReportView> {
 }
 
 /// Every report the agent has written for the signed in person.
-Future<void> showAiReportList(BuildContext context) {
-  return showCenteredSheet<void>(context: context, maxWidth: 560, builder: (_) => const _ReportList());
+Future<void> showAiReportList(BuildContext context, [bool developer = false]) {
+  return showCenteredSheet<void>(context: context, maxWidth: 560, builder: (_) => _ReportList(developer: developer));
 }
 
 class _ReportList extends ConsumerWidget {
-  const _ReportList();
+  const _ReportList({required this.developer});
+
+  final bool developer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(aiReportsProvider);
+    final value = ref.watch(aiReportsProvider(developer));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +195,7 @@ class _ReportList extends ConsumerWidget {
         Flexible(
           child: value.when(
             loading: () => const SizedBox(height: 180, child: LoadingState()),
-            error: (e, _) => SizedBox(height: 240, child: ErrorState(error: e, onRetry: () => ref.invalidate(aiReportsProvider))),
+            error: (e, _) => SizedBox(height: 240, child: ErrorState(error: e, onRetry: () => ref.invalidate(aiReportsProvider(developer)))),
             data: (list) {
               if (list.isEmpty) {
                 return const SizedBox(
@@ -210,7 +213,7 @@ class _ReportList extends ConsumerWidget {
                     leading: const Icon(Icons.description_outlined),
                     title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text('${r.format} - ${timeAgo(r.createdAt)}'),
-                    onTap: () => showAiReport(context, r.id),
+                    onTap: () => showAiReport(context, r.id, developer),
                     trailing: IconButton(
                       tooltip: 'Delete',
                       icon: const Icon(Icons.delete_outline_rounded, color: Brand.danger),
@@ -218,8 +221,8 @@ class _ReportList extends ConsumerWidget {
                         final ok = await confirmDialog(context, title: 'Delete this report?', message: 'It is removed for good.', confirmLabel: 'Delete', danger: true);
                         if (!ok) return;
                         try {
-                          await ref.read(aiRepositoryProvider).deleteReport(r.id);
-                          ref.invalidate(aiReportsProvider);
+                          await ref.read(aiRepositoryForProvider(developer)).deleteReport(r.id);
+                          ref.invalidate(aiReportsProvider(developer));
                         } catch (e) {
                           if (context.mounted) showApiError(context, e);
                         }

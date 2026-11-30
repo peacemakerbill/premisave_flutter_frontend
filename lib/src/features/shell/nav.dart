@@ -62,6 +62,8 @@ const NavDest _finance = NavDest('/finance', 'Finance', Icons.account_balance_ou
 /// Listing and booking moderation.
 const NavDest _moderation = NavDest('/moderation', 'Moderation', Icons.gavel_outlined, Icons.gavel_rounded);
 const NavDest _messages = NavDest('/messages', 'Messages', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded);
+/// Premisave AI, for every role.
+const NavDest _ai = NavDest('/ai', 'Premisave AI', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded);
 const NavDest _people = NavDest('/people', 'People', Icons.groups_outlined, Icons.groups_rounded);
 const NavDest _account =
     NavDest('/account', 'Account', Icons.account_circle_outlined, Icons.account_circle_rounded);
@@ -98,6 +100,8 @@ NavDest _destinationFor(AppTab tab) {
       return _settings;
     case AppTab.messages:
       return _messages;
+    case AppTab.ai:
+      return _ai;
     case AppTab.people:
       return _people;
     case AppTab.account:

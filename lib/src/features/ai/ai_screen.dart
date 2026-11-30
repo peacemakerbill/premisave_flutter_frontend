@@ -18,12 +18,15 @@ import 'ai_reports.dart';
 /// Premisave AI: a chat with an agent that can look things up and act on Premisave as the signed in person. Anything that
 /// changes data, moves money or sends an email waits for a yes first.
 class AiScreen extends ConsumerWidget {
-  const AiScreen({super.key});
+  /// [developer] is true inside the developer portal, where the developer account signs in instead of a Premisave account.
+  const AiScreen({super.key, this.developer = false});
+
+  final bool developer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(aiChatProvider);
-    final controller = ref.read(aiChatProvider.notifier);
+    final s = ref.watch(aiChatProvider(developer));
+    final controller = ref.read(aiChatProvider(developer).notifier);
     final wide = context.isWide;
 
     if (s.status == null && s.statusError != null) {
@@ -43,19 +46,20 @@ class AiScreen extends ConsumerWidget {
       child: wide
           ? Row(
               children: <Widget>[
-                SizedBox(width: 300, child: _ConversationPanel(onPicked: (_) {})),
+                SizedBox(width: 300, child: _ConversationPanel(developer: developer, onPicked: (_) {})),
                 VerticalDivider(width: 1, color: context.borderColor),
-                const Expanded(child: _ChatPane()),
+                Expanded(child: _ChatPane(developer: developer)),
               ],
             )
-          : const _ChatPane(),
+          : _ChatPane(developer: developer),
     );
   }
 }
 
 class _ConversationPanel extends ConsumerWidget {
-  const _ConversationPanel({required this.onPicked});
+  const _ConversationPanel({required this.developer, required this.onPicked});
 
+  final bool developer;
   final void Function(String id) onPicked;
 
   Future<void> _rename(BuildContext context, WidgetRef ref, AiConversation c) async {
@@ -74,7 +78,7 @@ class _ConversationPanel extends ConsumerWidget {
     text.dispose();
     if (title == null || title.trim().isEmpty || !context.mounted) return;
     try {
-      await ref.read(aiChatProvider.notifier).rename(c.id, title.trim());
+      await ref.read(aiChatProvider(developer).notifier).rename(c.id, title.trim());
     } catch (e) {
       if (context.mounted) showApiError(context, e);
     }
@@ -82,8 +86,8 @@ class _ConversationPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(aiChatProvider);
-    final controller = ref.read(aiChatProvider.notifier);
+    final s = ref.watch(aiChatProvider(developer));
+    final controller = ref.read(aiChatProvider(developer).notifier);
     final pal = context.pal;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,7 +194,9 @@ class _ConversationPanel extends ConsumerWidget {
 }
 
 class _ChatPane extends ConsumerStatefulWidget {
-  const _ChatPane();
+  const _ChatPane({required this.developer});
+
+  final bool developer;
 
   @override
   ConsumerState<_ChatPane> createState() => _ChatPaneState();
@@ -248,7 +254,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
     _mentionTimer = Timer(const Duration(milliseconds: 220), () async {
       final seq = ++_mentionSeq;
       try {
-        final list = await ref.read(aiRepositoryProvider).suggestMentions(query);
+        final list = await ref.read(aiRepositoryForProvider(widget.developer)).suggestMentions(query);
         if (!mounted || seq != _mentionSeq || _mentionFrom < 0) return;
         setState(() => _suggestions = list.take(8).toList());
       } catch (_) {
@@ -286,7 +292,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
           if (mounted) showToast(context, '${f.name} could not be read.', error: true);
           continue;
         }
-        final saved = await ref.read(aiRepositoryProvider).upload(bytes: bytes, fileName: f.name);
+        final saved = await ref.read(aiRepositoryForProvider(widget.developer)).upload(bytes: bytes, fileName: f.name);
         if (mounted) setState(() => _files.add((file: saved, name: f.name)));
       }
     } catch (e) {
@@ -297,8 +303,8 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
   }
 
   Future<void> _send() async {
-    final controller = ref.read(aiChatProvider.notifier);
-    final s = ref.read(aiChatProvider);
+    final controller = ref.read(aiChatProvider(widget.developer).notifier);
+    final s = ref.read(aiChatProvider(widget.developer));
     final text = _text.text.trim();
     if (s.busy || _uploading) return;
     try {
@@ -330,7 +336,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
 
   Future<void> _decide(AiMessage m, Map<String, bool> decisions) async {
     try {
-      await ref.read(aiChatProvider.notifier).decide(m, decisions);
+      await ref.read(aiChatProvider(widget.developer).notifier).decide(m, decisions);
     } catch (e) {
       if (mounted) showApiError(context, e);
     }
@@ -348,7 +354,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
     showCenteredSheet<void>(
       context: context,
       maxWidth: 480,
-      builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.7, child: _ConversationPanel(onPicked: (_) => Navigator.of(ctx).pop())),
+      builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.7, child: _ConversationPanel(developer: widget.developer, onPicked: (_) => Navigator.of(ctx).pop())),
     );
   }
 
@@ -372,8 +378,8 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
 
   @override
   Widget build(BuildContext context) {
-    final s = ref.watch(aiChatProvider);
-    final controller = ref.read(aiChatProvider.notifier);
+    final s = ref.watch(aiChatProvider(widget.developer));
+    final controller = ref.read(aiChatProvider(widget.developer).notifier);
     final pal = context.pal;
     final wide = context.isWide;
     final shown = s.shown;
@@ -411,8 +417,8 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                   ],
                 ),
               ),
-              IconButton(tooltip: 'Reports', icon: const Icon(Icons.description_outlined), onPressed: () => showAiReportList(context)),
-              if (status?.admin == true) IconButton(tooltip: 'AI settings', icon: const Icon(Icons.tune_rounded), onPressed: () => context.push('/admin/ai')),
+              IconButton(tooltip: 'Reports', icon: const Icon(Icons.description_outlined), onPressed: () => showAiReportList(context, widget.developer)),
+              if (status?.admin == true && !widget.developer) IconButton(tooltip: 'AI settings', icon: const Icon(Icons.tune_rounded), onPressed: () => context.push('/admin/ai')),
               IconButton(tooltip: 'New chat', icon: const Icon(Icons.add_comment_outlined), onPressed: controller.newChat),
             ],
           ),
@@ -429,11 +435,11 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    status.admin ? 'No AI provider has a key yet. Add one in the AI settings.' : 'Premisave AI has no provider key yet. Ask an administrator to add one.',
+                    status.admin && !widget.developer ? 'No AI provider has a key yet. Add one in the AI settings.' : 'Premisave AI has no provider key yet. Ask an administrator to add one.',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ),
-                if (status.admin) PButton(label: 'Add key', small: true, onPressed: () => context.push('/admin/ai')),
+                if (status.admin && !widget.developer) PButton(label: 'Add key', small: true, onPressed: () => context.push('/admin/ai')),
               ],
             ),
           ),
@@ -461,7 +467,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                                       message: m,
                                       deciding: s.deciding.contains(m.id),
                                       onDecide: (d) => _decide(m, d),
-                                      onOpenReport: (id) => showAiReport(context, id),
+                                      onOpenReport: (id) => showAiReport(context, id, widget.developer),
                                       onFeedback: (v) => _run(() => controller.feedback(m, v)),
                                       onRegenerate: identical(m, lastAssistant) && !s.busy ? () => _run(controller.regenerate) : null,
                                     ),
@@ -476,7 +482,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
 
   Widget _composer(BuildContext context, AiChatState s, bool working) {
     final pal = context.pal;
-    final controller = ref.read(aiChatProvider.notifier);
+    final controller = ref.read(aiChatProvider(widget.developer).notifier);
     final waiting = s.current?.waitingApproval == true;
     return Container(
       decoration: BoxDecoration(color: pal.bg, border: Border(top: BorderSide(color: pal.line))),

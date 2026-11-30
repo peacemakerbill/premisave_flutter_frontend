@@ -85,14 +85,14 @@ class AiChatState {
 
 /// Runs the Premisave AI chat. The agent works on the server, so while a chat is running or waiting for an answer this asks
 /// for what changed every second or so, and stops when the chat is quiet.
-class AiChatController extends AutoDisposeNotifier<AiChatState> {
+class AiChatController extends AutoDisposeFamilyNotifier<AiChatState, bool> {
   Timer? _poll;
   String? _since;
   bool _alive = true;
   bool _polling = false;
 
   @override
-  AiChatState build() {
+  AiChatState build(bool developer) {
     _alive = true;
     ref.onDispose(() {
       _alive = false;
@@ -102,7 +102,10 @@ class AiChatController extends AutoDisposeNotifier<AiChatState> {
     return const AiChatState();
   }
 
-  AiRepository get _repo => ref.read(aiRepositoryProvider);
+  /// True in the developer portal, where the developer token signs in.
+  bool get _developer => arg;
+
+  AiRepository get _repo => ref.read(aiRepositoryForProvider(_developer));
 
   void _set(AiChatState next) {
     if (_alive) state = next;
@@ -293,10 +296,12 @@ class AiChatController extends AutoDisposeNotifier<AiChatState> {
   }
 }
 
-final aiChatProvider = NotifierProvider.autoDispose<AiChatController, AiChatState>(AiChatController.new);
+/// The chat of one person. The argument is true inside the developer portal and false for a Premisave account.
+final aiChatProvider = NotifierProvider.autoDispose.family<AiChatController, AiChatState, bool>(AiChatController.new);
 
 /// The reports the agent has written for this person.
-final aiReportsProvider = FutureProvider.autoDispose<List<AiReport>>((ref) => ref.watch(aiRepositoryProvider).reports());
+final aiReportsProvider =
+    FutureProvider.autoDispose.family<List<AiReport>, bool>((ref, developer) => ref.watch(aiRepositoryForProvider(developer)).reports());
 
 /// The settings of the AI service, for administrators.
 final aiSettingsProvider = FutureProvider.autoDispose<List<AiSetting>>((ref) => ref.watch(aiRepositoryProvider).settings());

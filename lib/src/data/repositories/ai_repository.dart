@@ -1,16 +1,80 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/network/service_client.dart';
 import '../models/ai_models.dart';
 import '../models/json_utils.dart';
 import 'envelope.dart';
 
+/// What the AI repository needs from a network client. A Premisave account reaches the service through [ApiClient], which
+/// refreshes its token. A developer account reaches it through [ServiceClient] with the developer token.
+abstract class AiHttp {
+  Future<dynamic> get(String path, {Map<String, dynamic>? query});
+  Future<dynamic> post(String path, {Object? body, Map<String, dynamic>? headers});
+  Future<dynamic> put(String path, {Object? body});
+  Future<dynamic> patch(String path, {Object? body});
+  Future<dynamic> delete(String path);
+  Future<dynamic> upload(String path, FormData form);
+}
+
+class _AccountHttp implements AiHttp {
+  _AccountHttp(this._c);
+
+  final ApiClient _c;
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _c.get(path, query: query);
+
+  @override
+  Future<dynamic> post(String path, {Object? body, Map<String, dynamic>? headers}) => _c.post(path, body: body, headers: headers);
+
+  @override
+  Future<dynamic> put(String path, {Object? body}) => _c.put(path, body: body);
+
+  @override
+  Future<dynamic> patch(String path, {Object? body}) => _c.patch(path, body: body);
+
+  @override
+  Future<dynamic> delete(String path) => _c.delete(path);
+
+  @override
+  Future<dynamic> upload(String path, FormData form) => _c.upload(path, form);
+}
+
+class _DeveloperHttp implements AiHttp {
+  _DeveloperHttp(this._c);
+
+  final ServiceClient _c;
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _c.get(path, query: query);
+
+  @override
+  Future<dynamic> post(String path, {Object? body, Map<String, dynamic>? headers}) => _c.post(path, body: body, headers: headers);
+
+  @override
+  Future<dynamic> put(String path, {Object? body}) => _c.put(path, body: body);
+
+  @override
+  Future<dynamic> patch(String path, {Object? body}) => _c.patch(path, body: body);
+
+  @override
+  Future<dynamic> delete(String path) => _c.delete(path);
+
+  @override
+  Future<dynamic> upload(String path, FormData form) => _c.uploadWith('POST', path, form);
+}
+
 /// The Premisave AI service. The agent acts as the signed in person, so this client carries the same sign in as the
 /// other services. Administrators also reach the provider and key settings through it.
 class AiRepository {
-  AiRepository(this._api);
+  /// For a signed in Premisave account.
+  AiRepository(ApiClient api) : _api = _AccountHttp(api);
 
-  final ApiClient _api;
+  /// For a developer account, with the developer token.
+  AiRepository.developer(ServiceClient api) : _api = _DeveloperHttp(api);
+
+  final AiHttp _api;
 
   Future<AiStatus> status() async => AiStatus(unwrapMap(await _api.get('/api/ai/status')));
 

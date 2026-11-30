@@ -17,6 +17,7 @@ import '../../data/models/json_utils.dart';
 import '../../data/repositories/developer_repository.dart';
 import '../../state/developer_session.dart';
 import '../../state/providers.dart';
+import '../ai/ai_screen.dart';
 import '../shared/hub.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
@@ -103,6 +104,7 @@ class _DeveloperHub extends ConsumerWidget {
         HubTab('Apps', Icons.extension_outlined, (_) => const _AppsTab()),
         HubTab('Businesses', Icons.business_center_outlined, (_) => const DeveloperBusinessesTab()),
         HubTab('Transfers', Icons.swap_horiz_rounded, (_) => const _TransfersTab()),
+        HubTab('Premisave AI', Icons.auto_awesome_outlined, (_) => const AiScreen(developer: true)),
         HubTab('Profile', Icons.person_outline_rounded, (_) => const _ProfileTab()),
         if (isAdmin) HubTab('Admin', Icons.admin_panel_settings_outlined, (_) => const DeveloperAdminTab()),
       ],

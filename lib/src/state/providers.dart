@@ -119,6 +119,24 @@ final aiApiClientProvider = Provider<ApiClient>((ref) {
 
 final aiRepositoryProvider = Provider<AiRepository>((ref) => AiRepository(ref.watch(aiApiClientProvider)));
 
+/// The AI service as a developer account reaches it, with the developer token. This is what the Premisave AI tab inside the
+/// developer portal uses, so a developer who is not signed in to Premisave can still use it.
+final aiDeveloperClientProvider = Provider<ServiceClient>((ref) {
+  final store = ref.watch(developerTokenStoreProvider);
+  return ServiceClient(
+    AppConfig.aiUrl,
+    tokenProvider: store.read,
+    onUnauthorized: () => ref.read(developerSessionProvider.notifier).expire(),
+  );
+});
+
+final aiDeveloperRepositoryProvider = Provider<AiRepository>((ref) => AiRepository.developer(ref.watch(aiDeveloperClientProvider)));
+
+/// The AI repository for a chat: true for the developer portal, false for a signed in Premisave account.
+final aiRepositoryForProvider = Provider.family<AiRepository, bool>(
+  (ref, developer) => developer ? ref.watch(aiDeveloperRepositoryProvider) : ref.watch(aiRepositoryProvider),
+);
+
 final developerClientProvider = Provider<ServiceClient>((ref) {
   final store = ref.watch(developerTokenStoreProvider);
   return ServiceClient(
