@@ -403,6 +403,8 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
     final pal = context.pal;
     final wide = context.isWide;
     final shown = s.shown;
+    // The steps of a whole turn are folded into one group that opens and closes, shown with the first message of the turn.
+    final steps = AiAssistantBlock.foldSteps(shown);
     final last = s.messages.isEmpty ? null : s.messages.last;
 
     final key = '${s.currentId}|${s.messages.length}|${last?.content.length}|${last?.toolCalls.map((c) => c.status).join(',')}|${s.current?.runState}';
@@ -477,12 +479,14 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                               return _RunFooter(conversation: s.current, working: working, onRetry: () => _run(controller.regenerate));
                             }
                             final m = shown[i];
+                            if (m.isAssistant && AiAssistantBlock.isBlank(m, steps[m.id])) return const SizedBox.shrink();
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 14),
                               child: m.isUser
                                   ? AiUserBubble(message: m, enabled: !s.busy, people: !widget.developer, onEdit: () => _startEdit(m))
                                   : AiAssistantBlock(
                                       message: m,
+                                      steps: steps[m.id],
                                       deciding: s.deciding.contains(m.id),
                                       onDecide: (d) => _decide(m, d),
                                       onOpenReport: (id) => showAiReport(context, id, widget.developer),

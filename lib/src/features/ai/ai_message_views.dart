@@ -228,6 +228,7 @@ class AiAssistantBlock extends StatelessWidget {
     required this.onOpenReport,
     this.onRegenerate,
     this.onFeedback,
+    this.steps,
   });
 
   final AiMessage message;
@@ -237,11 +238,49 @@ class AiAssistantBlock extends StatelessWidget {
   final VoidCallback? onRegenerate;
   final void Function(String value)? onFeedback;
 
+  /// The finished steps this message shows in its folded group. Null means its own. A message whose steps were folded into
+  /// the first message of its turn is given an empty list (see [foldSteps]).
+  final List<AiToolCall>? steps;
+
+  /// One model call makes one assistant message, so a single question can run through several of them. This gathers the
+  /// finished steps of every run of assistant messages into the first message of the run, so the whole turn shows one group
+  /// that opens and closes, as the steps do in Claude's own chat. Steps that wait for a yes stay with their own message.
+  static Map<String, List<AiToolCall>> foldSteps(List<AiMessage> messages) {
+    final out = <String, List<AiToolCall>>{};
+    List<AiToolCall>? run;
+    for (final m in messages) {
+      if (!m.isAssistant) {
+        run = null;
+        continue;
+      }
+      final own = m.toolCalls.where((c) => !c.pending).toList();
+      if (run == null) {
+        run = own;
+        out[m.id] = run;
+      } else {
+        run.addAll(own);
+        out[m.id] = const <AiToolCall>[];
+      }
+    }
+    return out;
+  }
+
+  /// True when a message has nothing left to show on its own, because its steps were folded into an earlier message.
+  static bool isBlank(AiMessage m, List<AiToolCall>? steps) {
+    final shownSteps = steps ?? m.toolCalls.where((c) => !c.pending).toList();
+    return m.content.trim().isEmpty &&
+        (m.error ?? '').trim().isEmpty &&
+        !m.hasPending &&
+        shownSteps.isEmpty &&
+        !m.toolCalls.any((c) => c.report != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
     final width = MediaQuery.sizeOf(context).width;
     final pending = message.toolCalls.where((c) => c.pending).toList();
+    final folded = steps ?? message.toolCalls.where((c) => !c.pending).toList();
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
@@ -260,11 +299,16 @@ class AiAssistantBlock extends StatelessWidget {
                 ),
                 child: AiMarkdown(message.content),
               ),
-            for (final c in message.toolCalls) ...<Widget>[
+            if (folded.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              _AiStepsGroup(key: ValueKey<String>('steps-${message.id}'), calls: folded),
+            ],
+            for (final c in pending) ...<Widget>[
               const SizedBox(height: 8),
               AiToolCardView(call: c, deciding: deciding, onDecide: (yes) => onDecide(<String, bool>{c.id: yes})),
-              if (c.report != null) _ReportLink(call: c, onOpen: onOpenReport),
             ],
+            for (final c in message.toolCalls)
+              if (c.report != null) _ReportLink(call: c, onOpen: onOpenReport),
             if (pending.length > 1) ...<Widget>[
               const SizedBox(height: 8),
               PCard(
@@ -390,6 +434,116 @@ class _ReportLink extends StatelessWidget {
             PButton(label: 'Open', small: true, kind: PButtonKind.accent, onPressed: () => onOpen(id)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The steps the agent took, folded into one row that opens and closes like the steps in Claude's own chat. Closed, it says
+/// what happened in a line (and what is happening now while a step runs). Open, it lists every step as its full card, with
+/// the whole description. Steps that wait for a yes are never folded in here, so they cannot be missed.
+class _AiStepsGroup extends StatefulWidget {
+  const _AiStepsGroup({super.key, required this.calls});
+
+  final List<AiToolCall> calls;
+
+  @override
+  State<_AiStepsGroup> createState() => _AiStepsGroupState();
+}
+
+class _AiStepsGroupState extends State<_AiStepsGroup> {
+  bool _open = false;
+
+  /// The titles of the steps in order, with a repeated one counted: "Look up information in your wallet (2 times)".
+  String _outline() {
+    final counts = <String, int>{};
+    for (final c in widget.calls) {
+      counts[c.title] = (counts[c.title] ?? 0) + 1;
+    }
+    return counts.entries.map((e) => e.value > 1 ? '${e.key} (${e.value} times)' : e.key).join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final calls = widget.calls;
+    final running = calls.where((c) => c.running).toList();
+    final failed = calls.where((c) => c.failed).length;
+    final declined = calls.where((c) => c.denied).length;
+    final busy = running.isNotEmpty;
+    final count = calls.length == 1 ? '1 step' : '${calls.length} steps';
+    final title = busy
+        ? '${running.last.title}…'
+        : <String>[count, if (failed > 0) '$failed failed', if (declined > 0) '$declined declined'].join(', ');
+    final radius = BorderRadius.circular(context.radius(Brand.radiusSmall + 2));
+    return Material(
+      color: pal.panel2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: pal.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  busy
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : failed > 0
+                          ? const Icon(Icons.error_outline_rounded, size: 18, color: Brand.danger)
+                          : const Icon(Icons.check_circle_outline_rounded, size: 18, color: Brand.success),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        if (!_open)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              _outline(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, height: 1.3, color: pal.ink3),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(Icons.expand_more_rounded, size: 22, color: pal.ink3),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (final c in calls)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: AiToolCardView(call: c, onDecide: (_) {}),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
       ),
     );
   }
