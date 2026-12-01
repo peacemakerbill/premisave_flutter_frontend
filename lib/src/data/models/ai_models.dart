@@ -144,12 +144,16 @@ class AiReportRef {
       : id = strOr(j['id']),
         title = strOr(j['title']),
         format = strOr(j['format']),
-        filename = strOr(j['filename']);
+        filename = strOr(j['filename']),
+        size = intOr(j['size']);
 
   final String id;
   final String title;
   final String format;
   final String filename;
+
+  /// Bytes of the file, 0 when the server did not say.
+  final int size;
 }
 
 /// One thing the agent did, or asks to do, while answering. The server sends a plain title and the facts of a change, never the
@@ -255,6 +259,8 @@ class AiReport {
         format = strOr(j['format'], 'markdown'),
         filename = strOr(j['filename']),
         content = str(j['content']),
+        size = intOr(j['size']),
+        imageBase64 = str(j['imageBase64']),
         createdAt = dateOrNull(j['createdAt']);
 
   final String id;
@@ -262,7 +268,122 @@ class AiReport {
   final String format;
   final String filename;
   final String? content;
+  final int size;
+
+  /// The picture itself for a png chart, so it can be shown without a second request.
+  final String? imageBase64;
   final DateTime? createdAt;
+
+  String get ext => switch (format.toLowerCase()) {
+        'markdown' => 'md',
+        'text' => 'txt',
+        final f => f,
+      };
+
+  bool get isImage => format.toLowerCase() == 'png' || format.toLowerCase() == 'svg';
+
+  /// pdf, docx and xlsx are real files the app cannot draw, so they are downloaded and opened elsewhere.
+  bool get isBinaryDocument => const <String>{'pdf', 'docx', 'xlsx'}.contains(format.toLowerCase());
+
+  /// A word for the kind of file, for the label next to the size.
+  String get kindLabel => switch (format.toLowerCase()) {
+        'pdf' => 'PDF document',
+        'docx' => 'Word document',
+        'xlsx' => 'Excel workbook',
+        'csv' => 'CSV file',
+        'png' => 'PNG image',
+        'svg' => 'SVG image',
+        'markdown' => 'Markdown file',
+        'json' => 'JSON file',
+        'html' => 'HTML file',
+        _ => 'Text file',
+      };
+
+  String get mime => switch (format.toLowerCase()) {
+        'pdf' => 'application/pdf',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'png' => 'image/png',
+        'svg' => 'image/svg+xml',
+        'csv' => 'text/csv',
+        'markdown' => 'text/markdown',
+        'html' => 'text/html',
+        'json' => 'application/json',
+        _ => 'text/plain',
+      };
+
+  /// The name to save under: the one the server chose, or one made from the title.
+  String get saveName {
+    if (filename.isNotEmpty) return filename;
+    final base = title.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '').trim();
+    return '${base.isEmpty ? 'report' : base}.$ext';
+  }
+}
+
+/// A person's own settings for Premisave AI. They live on the server so they follow the person to every device.
+class AiPreferences {
+  const AiPreferences({
+    this.enterToSend = true,
+    this.stepsOpen = false,
+    this.defaultFile = 'auto',
+    this.emailReceipts = 'follow',
+    this.instructions = '',
+    this.instructionsMax = 1000,
+    this.workspaceReceipts = true,
+    this.fileChoices = const <String>['auto', 'pdf', 'docx', 'xlsx', 'csv', 'markdown', 'text'],
+    this.receiptChoices = const <String>['follow', 'on', 'off'],
+  });
+
+  factory AiPreferences.fromJson(Map<String, dynamic> j) {
+    final options = asMap(j['options']);
+    final files = stringList(options['defaultFile']);
+    final receipts = stringList(options['emailReceipts']);
+    const d = AiPreferences();
+    return AiPreferences(
+      enterToSend: boolOr(j['enterToSend'], true),
+      stepsOpen: boolOr(j['stepsOpen']),
+      defaultFile: strOr(j['defaultFile'], 'auto'),
+      emailReceipts: strOr(j['emailReceipts'], 'follow'),
+      instructions: strOr(j['instructions']),
+      instructionsMax: intOr(j['instructionsMax'], 1000),
+      workspaceReceipts: boolOr(j['workspaceReceipts'], true),
+      fileChoices: files.isEmpty ? d.fileChoices : files,
+      receiptChoices: receipts.isEmpty ? d.receiptChoices : receipts,
+    );
+  }
+
+  /// Enter sends and Shift+Enter starts a new line. Off, Enter starts a new line and Ctrl+Enter sends.
+  final bool enterToSend;
+
+  /// Show the steps of an answer open instead of folded.
+  final bool stepsOpen;
+
+  /// The file type to make when a person asks for a document without naming one. auto lets the agent choose.
+  final String defaultFile;
+
+  /// follow (what the workspace decides), on or off.
+  final String emailReceipts;
+  final String instructions;
+  final int instructionsMax;
+
+  /// What the workspace does about receipts, shown next to the choice.
+  final bool workspaceReceipts;
+  final List<String> fileChoices;
+  final List<String> receiptChoices;
+
+  AiPreferences copyWith({bool? enterToSend, bool? stepsOpen, String? defaultFile, String? emailReceipts, String? instructions}) {
+    return AiPreferences(
+      enterToSend: enterToSend ?? this.enterToSend,
+      stepsOpen: stepsOpen ?? this.stepsOpen,
+      defaultFile: defaultFile ?? this.defaultFile,
+      emailReceipts: emailReceipts ?? this.emailReceipts,
+      instructions: instructions ?? this.instructions,
+      instructionsMax: instructionsMax,
+      workspaceReceipts: workspaceReceipts,
+      fileChoices: fileChoices,
+      receiptChoices: receiptChoices,
+    );
+  }
 }
 
 /// One setting of the AI service on the admin dashboard. A secret (an API key) never comes back whole: [value] is masked.

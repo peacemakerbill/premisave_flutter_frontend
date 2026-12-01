@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
@@ -315,15 +315,23 @@ class _EditDialogState extends ConsumerState<_EditDialog> {
             children: <Widget>[
               if (s.description.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(s.description, style: TextStyle(fontSize: 13, height: 1.4, color: context.mutedColor))),
               if (s.isChoice)
-                for (final c in s.choices)
-                  RadioListTile<String>(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(sentence(c)),
-                    value: c,
-                    groupValue: _choice,
-                    onChanged: (v) => setState(() => _choice = v ?? _choice),
-                  )
+                RadioGroup<String>(
+                  groupValue: _choice,
+                  onChanged: (v) => setState(() => _choice = v ?? _choice),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (final c in s.choices)
+                        RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(sentence(c)),
+                          value: c,
+                        ),
+                    ],
+                  ),
+                )
               else ...<Widget>[
                 PTextField(
                   label: s.secret ? (s.hasValue ? 'New key (the saved one is ${s.value ?? 'hidden'})' : 'API key') : 'Value',

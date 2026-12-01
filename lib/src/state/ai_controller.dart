@@ -303,6 +303,51 @@ final aiChatProvider = NotifierProvider.autoDispose.family<AiChatController, AiC
 final aiReportsProvider =
     FutureProvider.autoDispose.family<List<AiReport>, bool>((ref, developer) => ref.watch(aiRepositoryForProvider(developer)).reports());
 
+/// The person's own AI settings. Reading never fails the screen: until they load, the defaults apply.
+class AiPreferencesController extends AutoDisposeFamilyAsyncNotifier<AiPreferences, bool> {
+  @override
+  Future<AiPreferences> build(bool arg) async {
+    try {
+      return await ref.watch(aiRepositoryForProvider(arg)).preferences();
+    } catch (_) {
+      return const AiPreferences();
+    }
+  }
+
+  AiRepository get _repo => ref.read(aiRepositoryForProvider(arg));
+
+  /// Applies a change on screen at once, then saves it. When saving fails the old values come back and the error is thrown.
+  Future<void> save({bool? enterToSend, bool? stepsOpen, String? defaultFile, String? emailReceipts, String? instructions}) async {
+    final before = state.valueOrNull ?? const AiPreferences();
+    state = AsyncData<AiPreferences>(before.copyWith(
+      enterToSend: enterToSend,
+      stepsOpen: stepsOpen,
+      defaultFile: defaultFile,
+      emailReceipts: emailReceipts,
+      instructions: instructions,
+    ));
+    try {
+      final saved = await _repo.savePreferences(
+        enterToSend: enterToSend,
+        stepsOpen: stepsOpen,
+        defaultFile: defaultFile,
+        emailReceipts: emailReceipts,
+        instructions: instructions,
+      );
+      state = AsyncData<AiPreferences>(saved);
+    } catch (e) {
+      state = AsyncData<AiPreferences>(before);
+      rethrow;
+    }
+  }
+
+  Future<void> reset() async {
+    state = AsyncData<AiPreferences>(await _repo.resetPreferences());
+  }
+}
+
+final aiPreferencesProvider = AsyncNotifierProvider.autoDispose.family<AiPreferencesController, AiPreferences, bool>(AiPreferencesController.new);
+
 /// The settings of the AI service, for administrators.
 final aiSettingsProvider = FutureProvider.autoDispose<List<AiSetting>>((ref) => ref.watch(aiRepositoryProvider).settings());
 

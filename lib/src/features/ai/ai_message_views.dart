@@ -1,6 +1,6 @@
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -229,6 +229,7 @@ class AiAssistantBlock extends StatelessWidget {
     this.onRegenerate,
     this.onFeedback,
     this.steps,
+    this.stepsOpen = false,
   });
 
   final AiMessage message;
@@ -241,6 +242,9 @@ class AiAssistantBlock extends StatelessWidget {
   /// The finished steps this message shows in its folded group. Null means its own. A message whose steps were folded into
   /// the first message of its turn is given an empty list (see [foldSteps]).
   final List<AiToolCall>? steps;
+
+  /// The person's setting: show the steps open instead of folded.
+  final bool stepsOpen;
 
   /// One model call makes one assistant message, so a single question can run through several of them. This gathers the
   /// finished steps of every run of assistant messages into the first message of the run, so the whole turn shows one group
@@ -301,7 +305,7 @@ class AiAssistantBlock extends StatelessWidget {
               ),
             if (folded.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
-              _AiStepsGroup(key: ValueKey<String>('steps-${message.id}'), calls: folded),
+              _AiStepsGroup(key: ValueKey<String>('steps-${message.id}'), calls: folded, initiallyOpen: stepsOpen),
             ],
             for (final c in pending) ...<Widget>[
               const SizedBox(height: 8),
@@ -401,6 +405,15 @@ class _IconAction extends StatelessWidget {
   }
 }
 
+/// The icon for a kind of file the agent made.
+IconData _reportIcon(String format) => switch (format.toLowerCase()) {
+      'pdf' => Icons.picture_as_pdf_outlined,
+      'docx' => Icons.article_outlined,
+      'xlsx' || 'csv' => Icons.table_chart_outlined,
+      'png' || 'svg' => Icons.image_outlined,
+      _ => Icons.description_outlined,
+    };
+
 class _ReportLink extends StatelessWidget {
   const _ReportLink({required this.call, required this.onOpen});
 
@@ -414,20 +427,24 @@ class _ReportLink extends StatelessWidget {
     final id = r.id;
     final title = r.title.isNotEmpty ? r.title : (r.filename.isNotEmpty ? r.filename : 'Report');
     final format = r.format;
+    final detail = <String>[
+      if (format.isNotEmpty) format.toUpperCase(),
+      if (r.size > 0) formatBytes(r.size),
+    ].join(' - ');
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PCard(
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         child: Row(
           children: <Widget>[
-            const Icon(Icons.description_outlined),
+            Icon(_reportIcon(format)),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                  if (format.isNotEmpty) Text(format, style: TextStyle(fontSize: 12, color: context.mutedColor)),
+                  if (detail.isNotEmpty) Text(detail, style: TextStyle(fontSize: 12, color: context.mutedColor)),
                 ],
               ),
             ),
@@ -443,16 +460,25 @@ class _ReportLink extends StatelessWidget {
 /// what happened in a line (and what is happening now while a step runs). Open, it lists every step as its full card, with
 /// the whole description. Steps that wait for a yes are never folded in here, so they cannot be missed.
 class _AiStepsGroup extends StatefulWidget {
-  const _AiStepsGroup({super.key, required this.calls});
+  const _AiStepsGroup({super.key, required this.calls, this.initiallyOpen = false});
 
   final List<AiToolCall> calls;
+
+  /// Where the group starts, and where it goes again when the person changes that setting.
+  final bool initiallyOpen;
 
   @override
   State<_AiStepsGroup> createState() => _AiStepsGroupState();
 }
 
 class _AiStepsGroupState extends State<_AiStepsGroup> {
-  bool _open = false;
+  late bool _open = widget.initiallyOpen;
+
+  @override
+  void didUpdateWidget(covariant _AiStepsGroup old) {
+    super.didUpdateWidget(old);
+    if (old.initiallyOpen != widget.initiallyOpen) _open = widget.initiallyOpen;
+  }
 
   /// The titles of the steps in order, with a repeated one counted: "Look up information in your wallet (2 times)".
   String _outline() {

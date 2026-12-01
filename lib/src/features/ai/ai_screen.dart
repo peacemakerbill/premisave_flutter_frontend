@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/files/file_chooser.dart';
 import '../../core/theme/brand.dart';
@@ -13,6 +14,7 @@ import '../../data/models/ai_models.dart';
 import '../../state/ai_controller.dart';
 import '../../state/providers.dart';
 import 'ai_message_views.dart';
+import 'ai_preferences_sheet.dart';
 import 'ai_reports.dart';
 
 /// Premisave AI: a chat with an agent that can look things up and act on Premisave as the signed in person. Anything that
@@ -224,7 +226,7 @@ class _ChatPane extends ConsumerStatefulWidget {
 
 class _ChatPaneState extends ConsumerState<_ChatPane> {
   final TextEditingController _text = TextEditingController();
-  final FocusNode _focus = FocusNode();
+  late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   final ScrollController _scroll = ScrollController();
 
   final List<({AiAttachment file, String name})> _files = <({AiAttachment file, String name})>[];
@@ -262,10 +264,12 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
     final m = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(value.substring(0, pos));
     if (m == null) {
       _mentionTimer?.cancel();
-      if (_suggestions.isNotEmpty || _mentionFrom >= 0) setState(() {
-        _suggestions = const <AiMention>[];
-        _mentionFrom = -1;
-      });
+      if (_suggestions.isNotEmpty || _mentionFrom >= 0) {
+        setState(() {
+          _suggestions = const <AiMention>[];
+          _mentionFrom = -1;
+        });
+      }
       return;
     }
     final query = m.group(1)!;
@@ -320,6 +324,22 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
+  }
+
+  /// A hardware keyboard. With "Press Enter to send" on, Enter sends and Shift+Enter starts a new line. Off, Enter starts a new
+  /// line and Ctrl+Enter (Cmd+Enter on a Mac) sends. A word still being composed (an input method) is never cut short.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter && key != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+    if (_text.value.composing.isValid && !_text.value.composing.isCollapsed) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final enterSends = ref.read(aiPreferencesProvider(widget.developer)).valueOrNull?.enterToSend ?? true;
+    final send = enterSends ? !keys.isShiftPressed : (keys.isControlPressed || keys.isMetaPressed);
+    if (!send) return KeyEventResult.ignored;
+    final s = ref.read(aiChatProvider(widget.developer));
+    if (!s.busy && !_uploading) unawaited(_send());
+    return KeyEventResult.handled;
   }
 
   Future<void> _send() async {
@@ -400,6 +420,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
   Widget build(BuildContext context) {
     final s = ref.watch(aiChatProvider(widget.developer));
     final controller = ref.read(aiChatProvider(widget.developer).notifier);
+    final prefs = ref.watch(aiPreferencesProvider(widget.developer)).valueOrNull ?? const AiPreferences();
     final pal = context.pal;
     final wide = context.isWide;
     final shown = s.shown;
@@ -439,6 +460,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
               ),
               IconButton(tooltip: 'Reports', icon: const Icon(Icons.description_outlined), onPressed: () => showAiReportList(context, widget.developer)),
               if (status?.admin == true && !widget.developer) IconButton(tooltip: 'AI settings', icon: const Icon(Icons.tune_rounded), onPressed: () => context.push('/admin/ai')),
+              IconButton(tooltip: 'My AI settings', icon: const Icon(Icons.settings_outlined), onPressed: () => showAiPreferences(context, widget.developer)),
               IconButton(tooltip: 'New chat', icon: const Icon(Icons.add_comment_outlined), onPressed: controller.newChat),
             ],
           ),
@@ -487,6 +509,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                                   : AiAssistantBlock(
                                       message: m,
                                       steps: steps[m.id],
+                                      stepsOpen: prefs.stepsOpen,
                                       deciding: s.deciding.contains(m.id),
                                       onDecide: (d) => _decide(m, d),
                                       onOpenReport: (id) => showAiReport(context, id, widget.developer),
@@ -572,8 +595,8 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
               ),
             ),
           if (waiting)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
               child: Text('Premisave AI is waiting for your answer on the actions above.', style: TextStyle(fontSize: 12.5, color: Brand.warning, fontWeight: FontWeight.w700)),
             ),
           Row(

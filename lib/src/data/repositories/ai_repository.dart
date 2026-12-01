@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
@@ -15,6 +17,7 @@ abstract class AiHttp {
   Future<dynamic> patch(String path, {Object? body});
   Future<dynamic> delete(String path);
   Future<dynamic> upload(String path, FormData form);
+  Future<Uint8List> download(String path);
 }
 
 class _AccountHttp implements AiHttp {
@@ -39,6 +42,9 @@ class _AccountHttp implements AiHttp {
 
   @override
   Future<dynamic> upload(String path, FormData form) => _c.upload(path, form);
+
+  @override
+  Future<Uint8List> download(String path) => _c.download(path);
 }
 
 class _DeveloperHttp implements AiHttp {
@@ -63,6 +69,9 @@ class _DeveloperHttp implements AiHttp {
 
   @override
   Future<dynamic> upload(String path, FormData form) => _c.uploadWith('POST', path, form);
+
+  @override
+  Future<Uint8List> download(String path) => _c.download(path);
 }
 
 /// The Premisave AI service. The agent acts as the signed in person, so this client carries the same sign in as the
@@ -177,6 +186,27 @@ class AiRepository {
   Future<List<AiReport>> reports() async => unwrapList(await _api.get('/api/ai/reports')).map(AiReport.new).toList();
 
   Future<AiReport> report(String id) async => AiReport(unwrapMap(await _api.get('/api/ai/reports/${Uri.encodeComponent(id)}')));
+
+  /// The file itself, as the bytes to save: a real pdf, docx, xlsx, png, or the text of the plain formats.
+  Future<Uint8List> reportBytes(String id) => _api.download('/api/ai/reports/${Uri.encodeComponent(id)}/download');
+
+  // The person's own settings.
+
+  Future<AiPreferences> preferences() async => AiPreferences.fromJson(unwrapMap(await _api.get('/api/ai/preferences')));
+
+  /// Only the fields given are changed.
+  Future<AiPreferences> savePreferences({bool? enterToSend, bool? stepsOpen, String? defaultFile, String? emailReceipts, String? instructions}) async {
+    final body = await _api.put('/api/ai/preferences', body: <String, dynamic>{
+      if (enterToSend != null) 'enterToSend': enterToSend,
+      if (stepsOpen != null) 'stepsOpen': stepsOpen,
+      if (defaultFile != null) 'defaultFile': defaultFile,
+      if (emailReceipts != null) 'emailReceipts': emailReceipts,
+      if (instructions != null) 'instructions': instructions,
+    });
+    return AiPreferences.fromJson(unwrapMap(body));
+  }
+
+  Future<AiPreferences> resetPreferences() async => AiPreferences.fromJson(unwrapMap(await _api.delete('/api/ai/preferences')));
 
   Future<void> deleteReport(String id) async {
     await _api.delete('/api/ai/reports/${Uri.encodeComponent(id)}');
