@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,16 +9,6 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/ai_models.dart';
 import '../shared/person_widgets.dart' show PersonAvatar, PersonRef, showPersonPreviewFrom;
 import 'ai_markdown.dart';
-
-String _pretty(Object? value) {
-  if (value == null) return '';
-  if (value is String) return value;
-  try {
-    return const JsonEncoder.withIndent('  ').convert(value);
-  } catch (_) {
-    return value.toString();
-  }
-}
 
 /// The text of a message with the @ mentions in colour. A tagged person shows as a small chip with their picture, like in the
 /// messenger, and tapping it opens their profile.
@@ -274,7 +263,7 @@ class AiAssistantBlock extends StatelessWidget {
             for (final c in message.toolCalls) ...<Widget>[
               const SizedBox(height: 8),
               AiToolCardView(call: c, deciding: deciding, onDecide: (yes) => onDecide(<String, bool>{c.id: yes})),
-              if (c.name == 'create_report' && c.done) _ReportLink(call: c, onOpen: onOpenReport),
+              if (c.report != null) _ReportLink(call: c, onOpen: onOpenReport),
             ],
             if (pending.length > 1) ...<Widget>[
               const SizedBox(height: 8),
@@ -318,7 +307,6 @@ class AiAssistantBlock extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    if (message.model != null) Text('${message.model}  ', style: TextStyle(fontSize: 11, color: pal.ink3)),
                     _IconAction(
                       icon: Icons.copy_rounded,
                       tooltip: 'Copy',
@@ -377,12 +365,11 @@ class _ReportLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final out = call.output;
-    if (out is! Map) return const SizedBox.shrink();
-    final id = out['reportId']?.toString() ?? '';
-    if (id.isEmpty) return const SizedBox.shrink();
-    final title = out['title']?.toString() ?? out['filename']?.toString() ?? 'Report';
-    final format = out['format']?.toString() ?? '';
+    final r = call.report;
+    if (r == null || r.id.isEmpty) return const SizedBox.shrink();
+    final id = r.id;
+    final title = r.title.isNotEmpty ? r.title : (r.filename.isNotEmpty ? r.filename : 'Report');
+    final format = r.format;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PCard(
@@ -421,8 +408,6 @@ class AiToolCardView extends StatefulWidget {
 }
 
 class _AiToolCardViewState extends State<AiToolCardView> {
-  bool _open = false;
-
   static String _riskLabel(String risk) {
     switch (risk) {
       case 'MONEY':
@@ -453,10 +438,7 @@ class _AiToolCardViewState extends State<AiToolCardView> {
                 : c.denied
                     ? ('Declined', Brand.muted)
                     : ('Done', Brand.success);
-    final details = <String>[
-      if (c.input != null) 'Sent\n${_pretty(c.input)}',
-      if (c.output != null && _pretty(c.output).isNotEmpty) 'Answer\n${_pretty(c.output)}${c.outputCut ? '\n...(cut)' : ''}',
-    ];
+    final facts = c.pending ? c.details : const <AiDetail>[];
     return Container(
       decoration: BoxDecoration(
         color: c.pending ? pal.accentSoft : pal.panel2,
@@ -466,56 +448,73 @@ class _AiToolCardViewState extends State<AiToolCardView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          InkWell(
-            borderRadius: BorderRadius.circular(context.radius(Brand.radiusSmall + 2)),
-            onTap: details.isEmpty ? null : () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: c.running
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(
-                            c.failed
-                                ? Icons.error_outline_rounded
-                                : c.denied
-                                    ? Icons.block_rounded
-                                    : c.pending
-                                        ? Icons.pending_actions_rounded
-                                        : Icons.check_circle_outline_rounded,
-                            size: 18,
-                            color: color,
-                          ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(sentence(c.name.replaceAll('_', ' ')), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        if (c.summary.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(c.summary, maxLines: _open ? 20 : 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.35, color: pal.ink2)),
-                          ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: <Widget>[
-                            StatusPill(label, color: color, dense: true),
-                            if (riskText.isNotEmpty) StatusPill(riskText, color: risky ? Brand.warning : Brand.muted, dense: true),
-                          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: c.running
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(
+                          c.failed
+                              ? Icons.error_outline_rounded
+                              : c.denied
+                                  ? Icons.block_rounded
+                                  : c.pending
+                                      ? Icons.pending_actions_rounded
+                                      : Icons.check_circle_outline_rounded,
+                          size: 18,
+                          color: color,
                         ),
-                      ],
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                      if (facts.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              for (final d in facts)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: <InlineSpan>[
+                                        TextSpan(text: '${d.label}: ', style: TextStyle(color: pal.ink3)),
+                                        TextSpan(text: d.value, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                      ],
+                                    ),
+                                    style: TextStyle(fontSize: 12.5, height: 1.35, color: pal.ink2),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (!c.pending && c.result.isNotEmpty && !c.running)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(c.result, style: TextStyle(fontSize: 12.5, height: 1.35, color: pal.ink2)),
+                        ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          StatusPill(label, color: color, dense: true),
+                          if (riskText.isNotEmpty) StatusPill(riskText, color: risky ? Brand.warning : Brand.muted, dense: true),
+                        ],
+                      ),
+                    ],
                   ),
-                  if (details.isNotEmpty) Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: pal.ink3),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           if (c.pending)
@@ -529,22 +528,6 @@ class _AiToolCardViewState extends State<AiToolCardView> {
                   PButton(label: 'Approve', small: true, loading: widget.deciding, onPressed: () => widget.onDecide(true)),
                 ],
               ),
-            ),
-          if (_open && details.isNotEmpty)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: pal.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: pal.line)),
-              child: SelectableText(
-                details.join('\n\n'),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, height: 1.4),
-              ),
-            ),
-          if (c.approvedBy != null && !c.pending)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Text('Approved by ${c.approvedBy}', style: TextStyle(fontSize: 11, color: pal.ink3)),
             ),
         ],
       ),

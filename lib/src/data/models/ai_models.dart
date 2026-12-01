@@ -59,8 +59,6 @@ class AiConversation {
         preview = strOr(j['preview']),
         runState = strOr(j['runState'], 'IDLE'),
         runError = str(j['runError']),
-        lastProvider = str(j['lastProvider']),
-        lastModel = str(j['lastModel']),
         createdAt = dateOrNull(j['createdAt']),
         updatedAt = dateOrNull(j['updatedAt']);
 
@@ -73,8 +71,6 @@ class AiConversation {
   /// IDLE, RUNNING, WAITING_APPROVAL or ERROR.
   final String runState;
   final String? runError;
-  final String? lastProvider;
-  final String? lastModel;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -132,34 +128,63 @@ class AiMention {
   bool same(AiMention o) => kind == o.kind && id == o.id;
 }
 
-/// One thing the agent did, or asks to do, while answering.
+/// One line of what a change will do, such as Amount and 500.
+class AiDetail {
+  AiDetail(Map<String, dynamic> j)
+      : label = strOr(j['label']),
+        value = strOr(j['value']);
+
+  final String label;
+  final String value;
+}
+
+/// A report a call wrote, to open.
+class AiReportRef {
+  AiReportRef(Map<String, dynamic> j)
+      : id = strOr(j['id']),
+        title = strOr(j['title']),
+        format = strOr(j['format']),
+        filename = strOr(j['filename']);
+
+  final String id;
+  final String title;
+  final String format;
+  final String filename;
+}
+
+/// One thing the agent did, or asks to do, while answering. The server sends a plain title and the facts of a change, never the
+/// endpoint, the request or the answer of a service.
 class AiToolCall {
   AiToolCall(Map<String, dynamic> j)
       : id = strOr(j['id']),
-        name = strOr(j['name']),
+        kind = strOr(j['kind'], 'info'),
+        title = strOr(j['title'], 'Working on it'),
         status = strOr(j['status']),
         risk = strOr(j['risk'], 'READ'),
-        summary = strOr(j['summary']),
-        approvedBy = str(j['approvedBy']),
-        durationMs = intOr(j['durationMs']),
-        input = j['input'],
-        output = j['output'],
-        outputCut = boolOr(j['outputCut']);
+        details = mapList(j['details']).map(AiDetail.new).toList(),
+        result = strOr(j['result']),
+        auto = boolOr(j['auto']),
+        report = j['report'] is Map ? AiReportRef(asMap(j['report'])) : null;
 
   final String id;
-  final String name;
+
+  /// lookup, change, delete, money, email, report or info.
+  final String kind;
+  final String title;
 
   /// PENDING_APPROVAL, APPROVED, RUNNING, DONE, ERROR or DENIED.
   final String status;
 
   /// READ, SAFE, WRITE, DELETE, MONEY or EMAIL.
   final String risk;
-  final String summary;
-  final String? approvedBy;
-  final int durationMs;
-  final Object? input;
-  final Object? output;
-  final bool outputCut;
+
+  /// The plain facts of a change that waits for a yes. Empty once it has run.
+  final List<AiDetail> details;
+
+  /// One plain sentence on how it went.
+  final String result;
+  final bool auto;
+  final AiReportRef? report;
 
   bool get pending => status == 'PENDING_APPROVAL';
   bool get running => status == 'RUNNING' || status == 'APPROVED';
@@ -179,8 +204,6 @@ class AiMessage {
         toolCalls = mapList(j['toolCalls']).map(AiToolCall.new).toList(),
         attachments = mapList(j['attachments']).map(AiAttachment.new).toList(),
         mentions = mapList(j['mentions']).map(AiMention.fromJson).toList(),
-        provider = str(j['provider']),
-        model = str(j['model']),
         feedback = str(j['feedback']),
         status = strOr(j['status'], 'done'),
         error = str(j['error']),
@@ -198,8 +221,6 @@ class AiMessage {
   final List<AiToolCall> toolCalls;
   final List<AiAttachment> attachments;
   final List<AiMention> mentions;
-  final String? provider;
-  final String? model;
 
   /// UP, DOWN or null.
   String? feedback;

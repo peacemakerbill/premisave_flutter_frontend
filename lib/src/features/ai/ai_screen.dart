@@ -414,7 +414,6 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
 
     final status = s.status;
     final title = s.current?.title ?? 'New chat';
-    final model = s.current?.lastProvider != null ? '${sentence(s.current!.lastProvider)}${s.current!.lastModel == null ? '' : ' - ${s.current!.lastModel}'}' : (status == null ? '' : '${status.providerLabel}${status.model == null ? '' : ' - ${status.model}'}');
     final lastAssistant = shown.isNotEmpty && shown.last.isAssistant ? shown.last : null;
     final working = s.current?.running == true || s.sending;
 
@@ -433,7 +432,6 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.display(size: 18, weight: FontWeight.w800)),
-                    if (model.isNotEmpty) Text(model, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: pal.ink3)),
                   ],
                 ),
               ),
@@ -455,7 +453,7 @@ class _ChatPaneState extends ConsumerState<_ChatPane> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    status.admin && !widget.developer ? 'No AI provider has a key yet. Add one in the AI settings.' : 'Premisave AI has no provider key yet. Ask an administrator to add one.',
+                    status.admin && !widget.developer ? 'No AI provider has a key yet. Add one in the AI settings.' : 'Premisave AI is not set up yet. Ask an administrator.',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ),
