@@ -173,7 +173,8 @@ class AiChatController extends AutoDisposeFamilyNotifier<AiChatState, bool> {
     _poll?.cancel();
     final c = state.current;
     if (!_alive || c == null || !c.busy) return;
-    _poll = Timer(Duration(milliseconds: c.running ? 1200 : 4000), _tick);
+    // Quick while the model is writing, so words appear almost as they are written. Slow while it waits for a yes.
+    _poll = Timer(Duration(milliseconds: c.running ? 500 : 4000), _tick);
   }
 
   Future<void> _tick() async {

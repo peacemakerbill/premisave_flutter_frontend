@@ -1,6 +1,6 @@
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -349,7 +349,7 @@ class AiAssistantBlock extends StatelessWidget {
                   ],
                 ),
               ),
-            if (message.content.trim().isNotEmpty)
+            if (message.content.trim().isNotEmpty && !message.streaming)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Row(

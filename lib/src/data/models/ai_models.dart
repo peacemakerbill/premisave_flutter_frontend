@@ -238,6 +238,9 @@ class AiMessage {
   bool get isAssistant => role == 'assistant';
   bool get shown => isUser || isAssistant;
   bool get hasPending => toolCalls.any((c) => c.pending);
+
+  /// An answer in words that the model is still writing. It is not copied or rated yet.
+  bool get streaming => isAssistant && status == 'running' && toolCalls.isEmpty;
 }
 
 /// What one poll of a chat brings back.
