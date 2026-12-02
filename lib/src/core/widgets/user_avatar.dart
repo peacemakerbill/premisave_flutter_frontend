@@ -3,37 +3,40 @@ import 'package:material_ui/material_ui.dart';
 import '../config/app_config.dart';
 import '../theme/palette.dart';
 
-/// Round profile picture that falls back to initials.
+/// Round profile picture that falls back to initials. Give [cornerRadius] for a rounded square instead of a circle.
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, required this.initials, this.imageUrl, this.size = 44, this.ring = false});
+  const UserAvatar({super.key, required this.initials, this.imageUrl, this.size = 44, this.ring = false, this.cornerRadius});
 
   final String initials;
   final String? imageUrl;
   final double size;
   final bool ring;
+  final double? cornerRadius;
 
   @override
   Widget build(BuildContext context) {
     final url = AppConfig.mediaUrl(imageUrl);
     final fallback = _Initials(initials: initials, size: size);
-    final avatar = ClipOval(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: url == null
-            ? fallback
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => fallback,
-                loadingBuilder: (context, child, progress) => progress == null ? child : fallback,
-              ),
-      ),
+    final picture = SizedBox(
+      width: size,
+      height: size,
+      child: url == null
+          ? fallback
+          : Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => fallback,
+              loadingBuilder: (context, child, progress) => progress == null ? child : fallback,
+            ),
     );
+    final corner = cornerRadius;
+    final avatar = corner == null ? ClipOval(child: picture) : ClipRRect(borderRadius: BorderRadius.circular(corner), child: picture);
     if (!ring) return avatar;
     return Container(
       padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(shape: BoxShape.circle, color: context.pal.accent),
+      decoration: corner == null
+          ? BoxDecoration(shape: BoxShape.circle, color: context.pal.accent)
+          : BoxDecoration(borderRadius: BorderRadius.circular(corner + 2.5), color: context.pal.accent),
       child: avatar,
     );
   }

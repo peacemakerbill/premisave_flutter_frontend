@@ -144,6 +144,7 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
               ? _searchBody(myId)
               : AsyncBody<List<DirectoryEntry>>(
                   value: directory,
+                  loading: const PeopleGridSkeleton(),
                   onRetry: () => ref.invalidate(directoryProvider),
                   builder: (entries) {
                     final list = entries.where((e) => e.id != myId).toList();
@@ -156,7 +157,7 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
                         onAction: () => ref.invalidate(directoryProvider),
                       );
                     }
-                    return _list(
+                    return PeopleGrid(
                       onRefresh: () async => ref.invalidate(directoryProvider),
                       tiles: <Widget>[for (final e in list) PersonTile.fromEntry(e)],
                     );
@@ -168,7 +169,7 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
   }
 
   Widget _searchBody(String? myId) {
-    if (_searching && _results == null) return const SkeletonList(count: 6, height: 76);
+    if (_searching && _results == null) return const PeopleGridSkeleton();
     if (_searchError != null) return ErrorState(error: _searchError!, onRetry: () => _runSearch(_query));
     final list = (_results ?? <UserModel>[]).where((u) => u.id != myId).toList();
     if (list.isEmpty) {
@@ -183,7 +184,7 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
         },
       );
     }
-    return _list(tiles: <Widget>[for (final u in list) PersonTile.fromUser(u)]);
+    return PeopleGrid(tiles: <Widget>[for (final u in list) PersonTile.fromUser(u)]);
   }
 }
 
@@ -224,6 +225,7 @@ class _UserListTab extends ConsumerWidget {
 
     return AsyncBody<List<UserModel>>(
       value: value,
+      loading: const PeopleGridSkeleton(),
       onRetry: () => ref.invalidate(provider),
       builder: (users) {
         if (users.isEmpty) {
@@ -236,7 +238,7 @@ class _UserListTab extends ConsumerWidget {
             onAction: canDiscover ? () => DefaultTabController.maybeOf(context)?.animateTo(0) : null,
           );
         }
-        return _list(
+        return PeopleGrid(
           onRefresh: () async => ref.invalidate(provider),
           tiles: <Widget>[for (final u in users) PersonTile.fromUser(u)],
         );
