@@ -37,12 +37,17 @@ class ResponsiveWrap extends StatelessWidget {
     this.minItemWidth = 220,
     this.spacing = 12,
     this.maxColumns = 6,
+    this.equalHeights = true,
   });
 
   final List<Widget> children;
   final double minItemWidth;
   final double spacing;
   final int maxColumns;
+
+  /// Makes the cards of one row as tall as the tallest of them, so a tile with a second line of text does not leave its
+  /// neighbours looking smaller.
+  final bool equalHeights;
 
   @override
   Widget build(BuildContext context) {
@@ -51,11 +56,32 @@ class ResponsiveWrap extends StatelessWidget {
         final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 600.0;
         final columns = math.max(1, math.min(maxColumns, ((width + spacing) / (minItemWidth + spacing)).floor()));
         final itemWidth = (width - spacing * (columns - 1)) / columns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: <Widget>[for (final c in children) SizedBox(width: itemWidth, child: c)],
-        );
+        if (!equalHeights) {
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: <Widget>[for (final c in children) SizedBox(width: itemWidth, child: c)],
+          );
+        }
+        final rows = <Widget>[];
+        for (var start = 0; start < children.length; start += columns) {
+          final end = math.min(start + columns, children.length);
+          if (rows.isNotEmpty) rows.add(SizedBox(height: spacing));
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = start; i < end; i++) ...<Widget>[
+                    if (i > start) SizedBox(width: spacing),
+                    SizedBox(width: itemWidth, child: children[i]),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
       },
     );
   }
