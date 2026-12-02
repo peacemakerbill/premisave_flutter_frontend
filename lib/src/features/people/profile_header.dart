@@ -174,8 +174,8 @@ class _ProfileHeaderState extends State<ProfileHeader> {
             top: ProfileHeader._coverHeight - overlap,
             child: Container(
               padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: context.surfaceColor, borderRadius: BorderRadius.circular(context.radius(32))),
-              child: UserAvatar(initials: w.initials, imageUrl: w.avatarUrl, size: ProfileHeader._avatarSize, cornerRadius: context.radius(28)),
+              decoration: BoxDecoration(color: context.surfaceColor, shape: BoxShape.circle),
+              child: UserAvatar(initials: w.initials, imageUrl: w.avatarUrl, size: ProfileHeader._avatarSize),
             ),
           ),
         ],
