@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/models/json_utils.dart';
+import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import '../../data/repositories/property_repository.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
@@ -145,6 +147,11 @@ class _PropertiesTabState extends ConsumerState<PropertiesTab> {
       row: RowView(
         icon: Icons.apartment_rounded,
         image: (m) => pick(m, <String>['coverThumbUrl']),
+        changeCover: (m, picture) => newCover(
+          before: () async => mapList((await repo.property(id(m)))['images']),
+          add: () => repo.addPropertyImages(id(m), <LocalFile>[picture]),
+          makeCover: (imageId) => repo.makePropertyCover(id(m), imageId),
+        ),
         title: (m) => pick(m, <String>['title'], 'Property'),
         subtitle: (m) => <String>[sentence(pick(m, <String>['propertyType'])), pick(m, <String>['address.city'])].where((e) => e.isNotEmpty).join(' in '),
         trailing: (m) {
@@ -291,6 +298,11 @@ class _UnitsPageState extends ConsumerState<UnitsPage> {
       row: RowView(
         icon: Icons.meeting_room_outlined,
         image: (m) => pick(m, <String>['coverThumbUrl']),
+        changeCover: (m, picture) => newCover(
+          before: () async => mapList((await repo.unit(id(m)))['images']),
+          add: () => repo.addUnitImages(id(m), <LocalFile>[picture]),
+          makeCover: (imageId) => repo.makeUnitCover(id(m), imageId),
+        ),
         title: (m) => 'Unit ${pick(m, <String>['unitNumber'], '-')}',
         subtitle: (m) => pick(m, <String>['floor']).isEmpty ? '' : 'Floor ${pick(m, <String>['floor'])}',
         status: (m) => pick(m, <String>['status']),

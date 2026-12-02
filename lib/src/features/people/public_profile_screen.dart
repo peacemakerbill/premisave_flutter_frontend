@@ -11,6 +11,7 @@ import '../../state/providers.dart';
 import '../../state/session_controller.dart';
 import 'people_screen.dart';
 import 'person_tile.dart';
+import 'profile_header.dart';
 import '../../core/theme/palette.dart';
 
 class PublicProfileScreen extends ConsumerStatefulWidget {
@@ -117,23 +118,20 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             maxWidth: 760,
             onRefresh: () async => _reload(),
             children: <Widget>[
-              Center(child: UserAvatar(initials: u.initials, imageUrl: u.profilePictureUrl, size: 104, ring: true)),
-              const SizedBox(height: 14),
-              Center(child: Text(u.displayName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.6))),
-              if (u.username.isNotEmpty) Center(child: Text('@${u.username}', style: TextStyle(color: context.mutedColor, fontWeight: FontWeight.w600))),
-              const SizedBox(height: 10),
-              Center(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: <Widget>[
-                    StatusPill(u.role.label, color: context.pal.accent),
-                    if (u.verified) const StatusPill('Verified', color: Brand.success, icon: Icons.verified_rounded),
-                    if (u.country.isNotEmpty) StatusPill(u.country, color: Brand.info, icon: Icons.public_rounded),
-                    if (p.mutual) const StatusPill('You follow each other', color: Brand.gold),
-                  ],
-                ),
+              ProfileHeader(
+                name: u.displayName,
+                initials: u.initials,
+                avatarUrl: u.profilePictureUrl,
+                coverUrl: u.coverPhotoUrl,
+                username: u.username,
+                chips: <Widget>[
+                  StatusPill(u.role.label, color: context.pal.accent),
+                  if (u.verified) const StatusPill('Verified', color: Brand.success, icon: Icons.verified_rounded),
+                  if (u.country.isNotEmpty) StatusPill(u.country, color: Brand.info, icon: Icons.public_rounded),
+                  if (p.mutual) const StatusPill('You follow each other', color: Brand.gold),
+                ],
+                onChangeCover: isMe ? () => changeMyCover(context, ref) : null,
+                onRemoveCover: isMe ? () => removeMyCover(context, ref) : null,
               ),
               const SizedBox(height: 20),
               if (isMe)

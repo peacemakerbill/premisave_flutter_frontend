@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/brand.dart';
-import '../../core/theme/palette.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/property_models.dart';
 import '../../state/service_providers.dart';
 import 'property_hub.dart';
 import 'property_ops.dart';
+import 'property_tile.dart';
 
 /// The owner dashboard. Every number opens the part of property management it counts, every property opens its own page,
 /// and the areas that are not tabs (work orders, inspections, notices, reports, the blacklist, the profile) are in the menu
@@ -81,41 +81,14 @@ class OwnerOverviewTab extends ConsumerWidget {
           ],
           if (d.occupancy.isNotEmpty) ...<Widget>[
             const SectionHeader('Your properties'),
-            for (final o in d.occupancy)
-              PCard(
-                margin: const EdgeInsets.only(bottom: 10),
-                onTap: o.id.isEmpty ? null : () => _page(context, o.title, PropertyDetailPage(propertyId: o.id)),
-                child: Row(
-                  children: <Widget>[
-                    CoverThumb(url: o.coverThumbUrl, width: 72, height: 72),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Expanded(child: Text(o.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                              Text('${o.occupiedUnits} of ${o.totalUnits} units', style: TextStyle(fontSize: 12.5, color: context.mutedColor)),
-                              if (o.id.isNotEmpty) Icon(Icons.chevron_right_rounded, color: context.mutedColor),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: LinearProgressIndicator(
-                              value: o.totalUnits == 0 ? 0 : o.occupiedUnits / o.totalUnits,
-                              minHeight: 8,
-                              backgroundColor: context.pal.accent.op(0.12),
-                              color: context.pal.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            ResponsiveWrap(
+              minItemWidth: 260,
+              spacing: 14,
+              maxColumns: 3,
+              children: <Widget>[
+                for (final o in d.occupancy) PropertyTile(item: o, onTap: o.id.isEmpty ? null : () => _page(context, o.title, PropertyDetailPage(propertyId: o.id))),
+              ],
+            ),
           ],
           const SectionHeader('Manage'),
           MenuGroup(

@@ -9,11 +9,13 @@ import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
+import '../../data/repositories/messenger_repository.dart' show LocalFile;
 import 'export_records.dart';
 import 'export_sheet.dart';
 import 'media_viewer.dart';
 import 'resource_form.dart';
 import 'person_widgets.dart';
+import 'picture_card.dart';
 import 'service_widgets.dart';
 import 'sort_bar.dart';
 
@@ -341,7 +343,7 @@ class _DetailRow extends StatelessWidget {
 
 /// How one record reads as a row in a list.
 class RowView {
-  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header, this.card});
+  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header, this.card, this.changeCover});
 
   final String Function(Json m) title;
   final String? Function(Json m)? subtitle;
@@ -361,6 +363,10 @@ class RowView {
   /// Draws the whole card of a row, for lists that need more than a title, a line and an amount. It gets what to call when the
   /// card is tapped, which opens the record. [title] is still used for the heading of the pop-up.
   final Widget Function(BuildContext context, Json m, VoidCallback onTap)? card;
+
+  /// Gives the picture card of a row a camera button. It gets the record and the picture the person chose, and should
+  /// make that picture the cover. Only used with [image].
+  final Future<void> Function(Json m, LocalFile picture)? changeCover;
 }
 
 /// Something a person can do to a record, or from the top of a list when [item] is empty.
@@ -666,6 +672,38 @@ class _ResourceSectionState extends State<ResourceSection> {
     );
   }
 
+  /// Records that have a picture are shown as picture cards in a grid, the rest as rows.
+  bool get _asPictures => widget.row.image != null && widget.row.card == null;
+
+  Widget _pictureCard(Json item) {
+    final row = widget.row;
+    final change = row.changeCover;
+    return PictureCard(
+      key: ValueKey<int>(identityHashCode(item)),
+      title: row.title(item),
+      subtitle: row.subtitle?.call(item),
+      imageUrl: row.image?.call(item),
+      status: row.status?.call(item),
+      price: row.trailing?.call(item),
+      icon: row.icon,
+      onTap: () => _open(item),
+      onChangeCover: change == null
+          ? null
+          : () async {
+              final picture = await pickCoverFile(context);
+              if (picture == null || !mounted) return;
+              try {
+                await change(item, picture);
+                if (!mounted) return;
+                showToast(context, 'Cover changed');
+                _reload();
+              } catch (e) {
+                if (mounted) showApiError(context, e);
+              }
+            },
+    );
+  }
+
   Future<void> _open(Json item) async {
     final onOpen = widget.onOpen;
     if (onOpen != null) {
@@ -694,7 +732,7 @@ class _ResourceSectionState extends State<ResourceSection> {
   @override
   Widget build(BuildContext context) {
     return PageBody(
-      maxWidth: widget.maxWidth,
+      maxWidth: _asPictures && widget.maxWidth < 1040 ? 1040 : widget.maxWidth,
       onRefresh: () async {
         _reload();
         try {
@@ -716,7 +754,7 @@ class _ResourceSectionState extends State<ResourceSection> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const SkeletonList(count: 3, height: 76, shrink: true, padding: EdgeInsets.symmetric(horizontal: 16));
+              return SkeletonList(count: _asPictures ? 2 : 3, height: _asPictures ? 220 : 76, shrink: true, padding: const EdgeInsets.symmetric(horizontal: 16));
             }
             if (snap.hasError) return ErrorState(error: snap.error!, onRetry: _reload);
             final all = snap.data ?? <Json>[];
@@ -776,8 +814,10 @@ class _ResourceSectionState extends State<ResourceSection> {
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Text('Nothing matches "${_query.trim()}".', style: TextStyle(color: context.mutedColor)),
                     ),
-                  for (final item in items)
-                    _RowCard(row: widget.row, item: item, onTap: () => _open(item)),
+                  if (_asPictures)
+                    PictureGrid(cards: <Widget>[for (final item in items) _pictureCard(item)])
+                  else
+                    for (final item in items) _RowCard(row: widget.row, item: item, onTap: () => _open(item)),
                 ],
               ),
             );

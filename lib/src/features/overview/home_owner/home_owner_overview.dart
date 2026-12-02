@@ -12,6 +12,7 @@ import '../../../roles/role.dart';
 import '../../../state/providers.dart';
 import '../../../state/service_providers.dart';
 import '../../../state/session_controller.dart';
+import '../../property_mgmt/property_tile.dart';
 import '../shared/overview_widgets.dart';
 
 /// A home owner's portfolio at a glance, read from the property management and listing services: who is renting,
@@ -269,37 +270,7 @@ class _PropertyCard extends StatelessWidget {
   final PropertyOccupancy item;
 
   @override
-  Widget build(BuildContext context) {
-    final pal = context.pal;
-    final full = item.totalUnits > 0 && item.occupiedUnits >= item.totalUnits;
-    final empty = item.occupiedUnits == 0;
-    final color = item.totalUnits == 0 ? pal.ink3 : (full ? pal.good : (empty ? pal.warn : pal.accent));
-    final fraction = item.totalUnits == 0 ? 0.0 : (item.occupiedUnits / item.totalUnits).clamp(0.0, 1.0);
-    return PCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          CoverThumb(url: item.coverThumbUrl, height: 120),
-          const SizedBox(height: 14),
-          Row(
-            children: <Widget>[
-              Expanded(child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
-              const SizedBox(width: 8),
-              StatusPill(item.totalUnits == 0 ? 'No units' : (full ? 'Full' : (empty ? 'Vacant' : 'Partly let')), color: color, dense: true),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(value: fraction, minHeight: 8, color: color, backgroundColor: color.op(0.15)),
-          ),
-          const SizedBox(height: 10),
-          Text('${item.occupiedUnits} of ${plural(item.totalUnits, 'unit')} let', style: TextStyle(fontSize: 13, color: context.mutedColor)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PropertyTile(item: item, onTap: () => context.go('/property'));
 }
 
 class _Maintenance extends StatelessWidget {

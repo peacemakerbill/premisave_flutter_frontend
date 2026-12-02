@@ -15,6 +15,7 @@ class UserModel {
     this.country = '',
     this.language = 'ENGLISH',
     this.profilePictureUrl,
+    this.coverPhotoUrl,
     this.role = Role.client,
     this.verified = false,
     this.active = true,
@@ -39,6 +40,9 @@ class UserModel {
   final String country;
   final String language;
   final String? profilePictureUrl;
+
+  /// The wide picture at the top of the profile, if the person chose one.
+  final String? coverPhotoUrl;
   final Role role;
   final bool verified;
   final bool active;
@@ -74,6 +78,7 @@ class UserModel {
       country: strOr(j['country']),
       language: strOr(j['language'], 'ENGLISH'),
       profilePictureUrl: str(j['profilePictureUrl']),
+      coverPhotoUrl: str(j['coverPhotoUrl']),
       role: Role.parse(j['role']),
       verified: boolOr(j['verified']),
       active: boolOr(j['active'], true),
@@ -101,6 +106,7 @@ class UserModel {
         'country': country,
         'language': language,
         'profilePictureUrl': profilePictureUrl,
+        'coverPhotoUrl': coverPhotoUrl,
         'role': role.api,
         'verified': verified,
         'active': active,
@@ -139,7 +145,7 @@ class UserModel {
     return d[0].toUpperCase();
   }
 
-  UserModel copyWith({String? profilePictureUrl}) => UserModel(
+  UserModel copyWith({String? profilePictureUrl, String? coverPhotoUrl}) => UserModel(
         id: id,
         username: username,
         firstName: firstName,
@@ -152,6 +158,7 @@ class UserModel {
         country: country,
         language: language,
         profilePictureUrl: profilePictureUrl ?? this.profilePictureUrl,
+        coverPhotoUrl: coverPhotoUrl ?? this.coverPhotoUrl,
         role: role,
         verified: verified,
         active: active,

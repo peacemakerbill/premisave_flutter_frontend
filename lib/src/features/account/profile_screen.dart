@@ -7,6 +7,7 @@ import '../../core/widgets/widgets.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../../core/theme/palette.dart';
+import '../people/profile_header.dart';
 import 'profile_completeness.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -34,20 +35,18 @@ class ProfileScreen extends ConsumerWidget {
               maxWidth: 720,
               children: <Widget>[
                 const ProfileIncompleteBanner(),
-                Center(child: UserAvatar(initials: user.initials, imageUrl: user.profilePictureUrl, size: 96, ring: true)),
-                const SizedBox(height: 14),
-                Center(child: Text(user.fullName, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5))),
-                if (user.username.isNotEmpty)
-                  Center(child: Text('@${user.username}', style: TextStyle(color: context.mutedColor, fontWeight: FontWeight.w600))),
-                const SizedBox(height: 12),
-                Center(
-                  child: Wrap(
-                    spacing: 8,
-                    children: <Widget>[
-                      StatusPill(user.role.label, color: context.pal.accent),
-                      StatusPill(user.verified ? 'Email verified' : 'Email not verified', color: user.verified ? Brand.success : Brand.warning),
-                    ],
-                  ),
+                ProfileHeader(
+                  name: user.fullName,
+                  initials: user.initials,
+                  avatarUrl: user.profilePictureUrl,
+                  coverUrl: user.coverPhotoUrl,
+                  username: user.username,
+                  chips: <Widget>[
+                    StatusPill(user.role.label, color: context.pal.accent),
+                    StatusPill(user.verified ? 'Email verified' : 'Email not verified', color: user.verified ? Brand.success : Brand.warning),
+                  ],
+                  onChangeCover: () => changeMyCover(context, ref),
+                  onRemoveCover: () => removeMyCover(context, ref),
                 ),
                 const SizedBox(height: 20),
                 stats.maybeWhen(

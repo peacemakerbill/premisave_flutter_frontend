@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart' show ImagePicker;
 
+import '../../core/network/api_exception.dart';
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
 import '../../core/widgets/widgets.dart';
@@ -16,6 +17,24 @@ const Set<String> pictureKeys = <String>{'images', 'coverUrl', 'coverThumbUrl'};
 const int maxPropertyPictures = 15;
 
 const int _maxPictureBytes = 8 * 1024 * 1024;
+
+/// Adds one picture to a property or a unit and makes it the cover. [before] gives the pictures it has now, [add] uploads
+/// the new one and [makeCover] moves a picture to the front. The new picture is the one that was not there before.
+Future<void> newCover({
+  required Future<List<Json>> Function() before,
+  required Future<List<Json>> Function() add,
+  required Future<List<Json>> Function(String imageId) makeCover,
+}) async {
+  final old = <Json>[...await before()];
+  if (old.length >= maxPropertyPictures) {
+    throw ApiException('There are already $maxPropertyPictures pictures. Open the pictures, remove one, then change the cover.');
+  }
+  final known = <String>{for (final i in old) strOr(i['id'])};
+  final all = await add();
+  final fresh = all.where((i) => !known.contains(strOr(i['id']))).toList();
+  if (fresh.isEmpty) return;
+  await makeCover(strOr(fresh.last['id']));
+}
 
 /// The pictures of a property or a unit: add several at once, tap one to see it large and swipe through the rest, choose
 /// the cover, remove one. The first picture is the cover and is the one shown in lists.

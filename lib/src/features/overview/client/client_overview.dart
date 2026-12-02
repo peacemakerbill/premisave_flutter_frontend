@@ -12,6 +12,7 @@ import '../../../roles/role.dart';
 import '../../../state/overview_providers.dart';
 import '../../../state/service_providers.dart';
 import '../../../state/session_controller.dart';
+import '../../shared/picture_card.dart' show PhotoChip;
 import '../shared/overview_widgets.dart';
 
 /// A client's stays, saved places and featured properties, read from the listing service.
@@ -245,33 +246,35 @@ class _FeaturedCard extends StatelessWidget {
     final pal = context.pal;
     final cover = listing.cover;
     final price = listing.headlinePrice;
+    final place = listing.place.isEmpty ? sentence(listing.category) : listing.place;
     return PCard(
+      radius: 22,
       padding: EdgeInsets.zero,
       onTap: () => context.go('/explore'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            height: 150,
-            width: double.infinity,
-            child: cover == null
-                ? _noPhoto(pal)
-                : Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _noPhoto(pal)),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                cover == null ? _noPhoto(pal) : Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _noPhoto(pal)),
+                Positioned(left: 10, top: 10, child: PhotoChip(text: place, icon: Icons.location_on_rounded)),
+                if (listing.promoted) const Positioned(right: 10, top: 10, child: PhotoChip(text: 'Featured', icon: Icons.star_rounded, strong: true)),
+              ],
+            ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(listing.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text(listing.place.isEmpty ? sentence(listing.category) : listing.place,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: context.mutedColor)),
-                const SizedBox(height: 12),
+                Text(listing.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.2)),
+                const SizedBox(height: 4),
                 Text.rich(
                   TextSpan(
                     text: price == null ? 'Price on request' : formatMoney(price, listing.currency),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.accent),
                     children: <InlineSpan>[
                       if (price != null && listing.priceLabel.isNotEmpty)
                         TextSpan(text: ' / ${listing.priceLabel}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: context.mutedColor)),

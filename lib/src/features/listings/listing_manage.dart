@@ -101,6 +101,16 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
     'ARCHIVED': 'Archived',
   };
 
+  /// Adds the picture to the listing and makes it the cover. The new photo is the one the listing did not have before.
+  Future<void> _changeCover(String listingId, LocalFile picture) async {
+    final before = stringList((await _repo.listingRaw(listingId))['imageUrls']);
+    await _repo.addImages(listingId, <LocalFile>[picture]);
+    final after = stringList((await _repo.listingRaw(listingId))['imageUrls']);
+    final added = after.where((u) => !before.contains(u)).toList();
+    if (added.isNotEmpty) await _repo.setCoverImage(listingId, _fileId(added.last));
+    ref.invalidate(myListingsProvider);
+  }
+
   bool _isShort(Json m) => pick(m, <String>['category']) == 'SHORT_TERM_RENTAL';
 
   String _price(Json m) {
@@ -154,6 +164,7 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
               status: (m) => pick(m, <String>['status']),
               trailing: _price,
               image: (m) => pick(m, <String>['mainImageUrl']),
+              changeCover: (m, picture) => _changeCover(id(m), picture),
             ),
             headerActions: <ItemAction>[
               ItemAction(

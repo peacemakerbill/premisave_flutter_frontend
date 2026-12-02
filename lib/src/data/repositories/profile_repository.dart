@@ -53,6 +53,20 @@ class ProfileRepository {
     return str(res['profilePictureUrl'] ?? res['url'] ?? res['imageUrl']);
   }
 
+  /// Uploads the wide picture at the top of the profile. Returns its address.
+  Future<String?> uploadCover({required List<int> bytes, required String fileName}) async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: fileName),
+    });
+    final res = asMap(await _api.upload('/profile/upload-cover-photo', form));
+    return str(res['coverPhotoUrl']);
+  }
+
+  /// Takes the cover picture off the profile.
+  Future<void> removeCover() async {
+    await _api.delete('/profile/cover-photo');
+  }
+
   /// Sends a photo of an identity document for the instant check. The answer says whether it passed and, if not, which
   /// checks failed and why. Pass [idNumber] only when the last answer asked for it. The picture is not kept.
   Future<IdCheckResult> verifyId({
