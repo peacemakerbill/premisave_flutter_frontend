@@ -8,6 +8,7 @@ import '../../core/theme/brand.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/models/social_models.dart';
 import '../../data/models/user_model.dart';
+import '../../roles/role.dart';
 import '../../state/data_providers.dart';
 import '../../state/providers.dart';
 import '../../state/session_controller.dart';
@@ -70,6 +71,7 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
   List<UserModel>? _results;
   bool _searching = false;
   Object? _searchError;
+  String? _role; // role label picked in the filter row, null for everyone
 
   @override
   bool get wantKeepAlive => true;
@@ -157,9 +159,20 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
                         onAction: () => ref.invalidate(directoryProvider),
                       );
                     }
-                    return PeopleGrid(
-                      onRefresh: () async => ref.invalidate(directoryProvider),
-                      tiles: <Widget>[for (final e in list) PersonTile.fromEntry(e)],
+                    String labelOf(DirectoryEntry e) => e.role == null || e.role!.isEmpty ? '' : Role.parse(e.role).label;
+                    final shown = _role == null ? list : list.where((e) => labelOf(e) == _role).toList();
+                    return Column(
+                      children: <Widget>[
+                        _roleChips(<String>{for (final e in list) if (labelOf(e).isNotEmpty) labelOf(e)}),
+                        Expanded(
+                          child: shown.isEmpty
+                              ? _noOneWithRole()
+                              : PeopleGrid(
+                                  onRefresh: () async => ref.invalidate(directoryProvider),
+                                  tiles: <Widget>[for (final e in shown) PersonTile.fromEntry(e)],
+                                ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -184,8 +197,41 @@ class _DiscoverTabState extends ConsumerState<_DiscoverTab> with AutomaticKeepAl
         },
       );
     }
-    return PeopleGrid(tiles: <Widget>[for (final u in list) PersonTile.fromUser(u)]);
+    final shown = _role == null ? list : list.where((u) => u.role.label == _role).toList();
+    return Column(
+      children: <Widget>[
+        _roleChips(<String>{for (final u in list) u.role.label}),
+        Expanded(child: shown.isEmpty ? _noOneWithRole() : PeopleGrid(tiles: <Widget>[for (final u in shown) PersonTile.fromUser(u)])),
+      ],
+    );
   }
+
+  /// One chip per role that is on the page, so a long list can be narrowed to clients, technicians and so on.
+  Widget _roleChips(Set<String> labels) {
+    if (labels.length < 2) return const SizedBox.shrink();
+    final sorted = labels.toList()..sort();
+    return ContentWidth(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: ChipRail(
+          height: 42,
+          children: <Widget>[
+            ChoiceChip(label: const Text('Everyone'), selected: _role == null, onSelected: (_) => setState(() => _role = null)),
+            for (final l in sorted)
+              ChoiceChip(label: Text(l), selected: _role == l, onSelected: (_) => setState(() => _role = _role == l ? null : l)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _noOneWithRole() => EmptyState(
+        icon: Icons.filter_alt_off_outlined,
+        title: 'Nobody with this role',
+        message: 'Nobody on this page is a $_role.',
+        actionLabel: 'Show everyone',
+        onAction: () => setState(() => _role = null),
+      );
 }
 
 Widget _list({required List<Widget> tiles, Future<void> Function()? onRefresh}) {
