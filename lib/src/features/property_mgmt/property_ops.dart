@@ -599,6 +599,7 @@ class _BlacklistTabState extends ConsumerState<BlacklistTab> {
       emptyTitle: 'Nobody is blacklisted',
       emptyIcon: Icons.block_outlined,
       row: RowView(
+        portrait: true,
         icon: Icons.block_outlined,
         title: (m) => pick(m, <String>['tenantName', 'tenant.fullName', 'tenantId'], 'Tenant'),
         subtitle: (m) => pick(m, <String>['reason']),

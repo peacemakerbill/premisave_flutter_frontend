@@ -16,6 +16,7 @@ import 'media_viewer.dart';
 import 'resource_form.dart';
 import 'person_widgets.dart';
 import 'picture_card.dart';
+import 'portrait_card.dart';
 import 'service_widgets.dart';
 import 'sort_bar.dart';
 
@@ -343,7 +344,7 @@ class _DetailRow extends StatelessWidget {
 
 /// How one record reads as a row in a list.
 class RowView {
-  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header, this.card, this.changeCover});
+  const RowView({required this.title, this.subtitle, this.status, this.trailing, this.image, this.icon = Icons.article_outlined, this.leading, this.header, this.card, this.changeCover, this.portrait = false});
 
   final String Function(Json m) title;
   final String? Function(Json m)? subtitle;
@@ -367,6 +368,10 @@ class RowView {
   /// Gives the picture card of a row a camera button. It gets the record and the picture the person chose, and should
   /// make that picture the cover. Only used with [image].
   final Future<void> Function(Json m, LocalFile picture)? changeCover;
+
+  /// Shows records about a person as portrait cards with the person's photo, for leases, tenants and the like. A record
+  /// that names nobody falls back to the plain row.
+  final bool portrait;
 }
 
 /// Something a person can do to a record, or from the top of a list when [item] is empty.
@@ -675,6 +680,23 @@ class _ResourceSectionState extends State<ResourceSection> {
   /// Records that have a picture are shown as picture cards in a grid, the rest as rows.
   bool get _asPictures => widget.row.image != null && widget.row.card == null;
 
+  bool get _asPortraits => widget.row.portrait && widget.row.card == null && widget.row.image == null;
+
+  Widget _portraitCard(Json item) {
+    final row = widget.row;
+    final people = peopleOf(item);
+    final person = people.isEmpty ? const PersonRef() : people.first.$2;
+    return PortraitCard(
+      key: ValueKey<int>(identityHashCode(item)),
+      person: person,
+      title: row.title(item),
+      subtitle: row.subtitle?.call(item),
+      status: row.status?.call(item),
+      amount: row.trailing?.call(item),
+      onTap: () => _open(item),
+    );
+  }
+
   Widget _pictureCard(Json item) {
     final row = widget.row;
     final change = row.changeCover;
@@ -732,7 +754,7 @@ class _ResourceSectionState extends State<ResourceSection> {
   @override
   Widget build(BuildContext context) {
     return PageBody(
-      maxWidth: _asPictures && widget.maxWidth < 1040 ? 1040 : widget.maxWidth,
+      maxWidth: (_asPictures || _asPortraits) && widget.maxWidth < 1040 ? 1040 : widget.maxWidth,
       onRefresh: () async {
         _reload();
         try {
@@ -754,7 +776,7 @@ class _ResourceSectionState extends State<ResourceSection> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return SkeletonList(count: _asPictures ? 2 : 3, height: _asPictures ? 220 : 76, shrink: true, padding: const EdgeInsets.symmetric(horizontal: 16));
+              return SkeletonList(count: _asPictures || _asPortraits ? 2 : 3, height: _asPictures || _asPortraits ? 220 : 76, shrink: true, padding: const EdgeInsets.symmetric(horizontal: 16));
             }
             if (snap.hasError) return ErrorState(error: snap.error!, onRetry: _reload);
             final all = snap.data ?? <Json>[];
@@ -816,6 +838,8 @@ class _ResourceSectionState extends State<ResourceSection> {
                     ),
                   if (_asPictures)
                     PictureGrid(cards: <Widget>[for (final item in items) _pictureCard(item)])
+                  else if (_asPortraits)
+                    PictureGrid.portraits(cards: <Widget>[for (final item in items) _portraitCard(item)])
                   else
                     for (final item in items) _RowCard(row: widget.row, item: item, onTap: () => _open(item)),
                 ],

@@ -441,6 +441,7 @@ class OccupancyPage extends ConsumerWidget {
       emptyTitle: 'No occupancy yet',
       emptyIcon: Icons.key_rounded,
       row: RowView(
+        portrait: true,
         icon: Icons.key_rounded,
         title: (m) => pick(m, <String>['tenantName', 'tenant.fullName', 'tenantId'], 'Tenant'),
         subtitle: (m) => '${displayValue(m['moveInDate'] ?? m['startDate'])} to ${m['moveOutDate'] == null && m['endDate'] == null ? 'now' : displayValue(m['moveOutDate'] ?? m['endDate'])}',

@@ -245,9 +245,21 @@ class _PictureCardState extends State<PictureCard> {
 /// The grid the picture cards sit in: as many columns as fit, every card the same height. It sits inside a list that
 /// already scrolls, so it takes the height it needs.
 class PictureGrid extends StatelessWidget {
-  const PictureGrid({super.key, required this.cards});
+  const PictureGrid({super.key, required this.cards}) : portrait = false;
+
+  const PictureGrid.portraits({super.key, required this.cards}) : portrait = true;
 
   final List<Widget> cards;
+
+  /// Taller cards with narrower columns, for the portrait cards of people.
+  final bool portrait;
+
+  static const SliverGridDelegate portraitDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    maxCrossAxisExtent: 230,
+    mainAxisExtent: 352,
+    crossAxisSpacing: 14,
+    mainAxisSpacing: 14,
+  );
 
   static const SliverGridDelegate delegate = SliverGridDelegateWithMaxCrossAxisExtent(
     maxCrossAxisExtent: 320,
@@ -262,7 +274,7 @@ class PictureGrid extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 8),
-      gridDelegate: delegate,
+      gridDelegate: portrait ? portraitDelegate : delegate,
       itemCount: cards.length,
       itemBuilder: (_, i) => cards[i],
     );

@@ -44,6 +44,7 @@ class _LeasesTabState extends ConsumerState<LeasesTab> {
       emptyMessage: 'Lease a unit to a tenant to start collecting rent.',
       emptyIcon: Icons.description_outlined,
       row: RowView(
+        portrait: true,
         icon: Icons.description_outlined,
         title: (m) {
           final p = pick(m, <String>['property.title'], 'Lease');
@@ -329,6 +330,7 @@ class _TenantsTabState extends ConsumerState<TenantsTab> {
       emptyMessage: 'Tenants appear here once you lease them a unit.',
       emptyIcon: Icons.groups_outlined,
       row: RowView(
+        portrait: true,
         icon: Icons.person_outline_rounded,
         title: (m) => pick(m, <String>['fullName'], 'Tenant'),
         subtitle: (m) => <String>[pick(m, <String>['phoneNumber']), pick(m, <String>['email'])].where((e) => e.isNotEmpty).join('  '),
