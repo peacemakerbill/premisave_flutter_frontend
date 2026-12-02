@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -167,9 +167,11 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const SkeletonList(count: 2, height: 90, shrink: true);
-            if (snap.hasError) return ErrorState(error: snap.error!, onRetry: () => setState(() {
+            if (snap.hasError) {
+              return ErrorState(error: snap.error!, onRetry: () => setState(() {
               _future = _load();
             }));
+            }
             final d = snap.data!;
             final sandbox = d.apps.where((a) => pick(a, <String>['environment']).toLowerCase() == 'sandbox').length;
             final pendingTransfers = d.transfers.where((t) => pick(t, <String>['status']) == 'PENDING').length;

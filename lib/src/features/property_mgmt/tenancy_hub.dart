@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -131,7 +131,7 @@ class _TenantLeasesTabState extends ConsumerState<TenantLeasesTab> {
           title: 'Pay rent',
           subtitle: 'Paid from your wallet.',
           visible: (m) => pick(m, <String>['status']) == 'ACTIVE',
-          fields: <FieldSpec>[FieldSpec('amount', 'Amount ($platformCurrency)', kind: FieldKind.number, required: true)],
+          fields: <FieldSpec>[const FieldSpec('amount', 'Amount ($platformCurrency)', kind: FieldKind.number, required: true)],
           run: (m, v) async {
             await repo.payLeaseRentRaw(id(m), _amount(v['amount']));
             ref.invalidate(rentSummaryProvider);
@@ -234,7 +234,7 @@ class _TenantBillsTabState extends ConsumerState<TenantBillsTab> {
             title: 'Pay this bill',
             subtitle: 'Paid from your wallet.',
             visible: (m) => pick(m, <String>['status']) != 'PAID',
-            fields: <FieldSpec>[FieldSpec('amount', 'Amount ($platformCurrency)', kind: FieldKind.number, required: true)],
+            fields: <FieldSpec>[const FieldSpec('amount', 'Amount ($platformCurrency)', kind: FieldKind.number, required: true)],
             run: (m, v) async {
               await repo.payBill(id(m), _amount(v['amount']));
               ref.invalidate(walletProvider);

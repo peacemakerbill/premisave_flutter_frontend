@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show ImagePicker;
 
@@ -91,7 +91,6 @@ class ManageListingsTab extends ConsumerStatefulWidget {
 
 class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
   String? _status;
-  int _bump = 0;
 
   ListingRepository get _repo => ref.read(listingRepositoryProvider);
 
@@ -101,11 +100,6 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
     'REJECTED': 'Rejected',
     'ARCHIVED': 'Archived',
   };
-
-  void _changed() {
-    ref.invalidate(myListingsProvider);
-    setState(() => _bump++);
-  }
 
   bool _isShort(Json m) => pick(m, <String>['category']) == 'SHORT_TERM_RENTAL';
 
@@ -140,7 +134,7 @@ class _ManageListingsTabState extends ConsumerState<ManageListingsTab> {
         ),
         Expanded(
           child: ResourceSection(
-            refreshKey: '$_status$_bump',
+            refreshKey: _status,
             load: () => _repo.myListingsRaw(status: _status),
             detail: (m) async {
               final d = await _repo.listingRaw(id(m));
@@ -439,6 +433,7 @@ class _ListingCalendarPageState extends ConsumerState<ListingCalendarPage> {
       );
       if (!ok || blockId == null) return;
     }
+    if (!mounted) return;
     final done = await attempt(context, () => ref.read(listingRepositoryProvider).unblockDates(widget.listingId, blockId!), done: 'Dates are open again');
     if (done && mounted) {
       setState(() {
@@ -515,7 +510,7 @@ class PromotionsTab extends ConsumerStatefulWidget {
 }
 
 class _PromotionsTabState extends ConsumerState<PromotionsTab> {
-  int _bump = 0;
+  final int _bump = 0;
 
   String _until(Json m) {
     final d = DateTime.tryParse(pick(m, <String>['endDate', 'expiresAt', 'endsAt']));
@@ -631,9 +626,11 @@ class _CurrencyTabState extends ConsumerState<CurrencyTab> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return const SkeletonList(count: 3, height: 56, shrink: true);
-            if (snap.hasError) return ErrorState(error: snap.error!, onRetry: () => setState(() {
+            if (snap.hasError) {
+              return ErrorState(error: snap.error!, onRetry: () => setState(() {
               _future = ref.read(listingRepositoryProvider).currencyRates();
             }));
+            }
             final data = snap.data!;
             final codes = data.rates.keys.toList()..sort();
             return Padding(

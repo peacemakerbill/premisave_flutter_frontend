@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -44,11 +44,11 @@ class TechnicianOverview extends ConsumerWidget {
           message: 'Your jobs, your earnings and your ratings in one view.',
           metrics: <OverviewMetric>[
             OverviewMetric('Earned this month', overviewFigure(dash, (TechDashboard d) => money(d, d.earningsThisMonth)), dash.hasValue ? '${money(dash.value!, dash.value!.earningsTotal)} in total' : '', onTap: () => context.go('/wallet')),
-            OverviewMetric('Open jobs', overviewFigure(dash, (TechDashboard d) => '${d.open}'), dash.hasValue ? (dash.value!.newRequests > 0 ? '${plural(dash.value!.newRequests, 'new request')}' : 'No new requests') : '', onTap: () => context.go('/work?tab=jobs')),
+            OverviewMetric('Open jobs', overviewFigure(dash, (TechDashboard d) => '${d.open}'), dash.hasValue ? (dash.value!.newRequests > 0 ? plural(dash.value!.newRequests, 'new request') : 'No new requests') : '', onTap: () => context.go('/work?tab=jobs')),
             OverviewMetric(
               'Rating',
               overviewFigure(dash, (TechDashboard d) => d.ratingCount == 0 ? 'New' : d.ratingAverage.toStringAsFixed(1)),
-              dash.hasValue ? '${plural(dash.value!.ratingCount, 'review')}' : '',
+              dash.hasValue ? plural(dash.value!.ratingCount, 'review') : '',
               onTap: () => context.go('/work?tab=profile'),
             ),
           ],

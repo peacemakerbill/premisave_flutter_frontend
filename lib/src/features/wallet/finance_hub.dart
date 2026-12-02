@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
@@ -87,7 +87,7 @@ class _Filtered extends StatefulWidget {
 
 class _FilteredState extends State<_Filtered> {
   Json _f = <String, dynamic>{};
-  int _bump = 0;
+  final int _bump = 0;
 
   Future<void> _open() async {
     await showResourceForm(
@@ -297,7 +297,7 @@ class AdminTransactionsTab extends ConsumerWidget {
     return _Filtered(
       filters: <FieldSpec>[
         _userFilter(ref.read(profileRepositoryProvider)),
-        FieldSpec('type', 'Kind', kind: FieldKind.select, clearable: true, options: <String, String>{
+        const FieldSpec('type', 'Kind', kind: FieldKind.select, clearable: true, options: <String, String>{
           'DEPOSIT': 'Deposit',
           'WITHDRAWAL': 'Withdrawal',
           'TRANSFER': 'Transfer',
@@ -305,7 +305,7 @@ class AdminTransactionsTab extends ConsumerWidget {
           'REFUND': 'Refund',
           'DISBURSEMENT': 'Disbursement',
         }),
-        FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: <String, String>{'PENDING': 'Pending', 'COMPLETED': 'Completed', 'FAILED': 'Failed', 'CANCELLED': 'Cancelled'}),
+        const FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: <String, String>{'PENDING': 'Pending', 'COMPLETED': 'Completed', 'FAILED': 'Failed', 'CANCELLED': 'Cancelled'}),
       ],
       load: (f) => repo.adminTransactions(userId: f['userId'] as String?, type: f['type'] as String?, status: f['status'] as String?),
       detail: (m) => repo.adminTransaction(pick(m, <String>['id', 'transactionId'])),
@@ -323,8 +323,8 @@ class AdminDepositsTab extends ConsumerWidget {
     return _Filtered(
       filters: <FieldSpec>[
         _userFilter(ref.read(profileRepositoryProvider)),
-        FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: _statuses),
-        FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
+        const FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: _statuses),
+        const FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
       ],
       load: (f) => repo.financeDeposits(userId: f['userId'] as String?, status: f['status'] as String?, provider: f['provider'] as String?),
       row: flowRow(Icons.south_west_rounded, 'Deposit'),
@@ -341,8 +341,8 @@ class AdminWithdrawalsTab extends ConsumerWidget {
     return _Filtered(
       filters: <FieldSpec>[
         _userFilter(ref.read(profileRepositoryProvider)),
-        FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: _statuses),
-        FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
+        const FieldSpec('status', 'Status', kind: FieldKind.select, clearable: true, options: _statuses),
+        const FieldSpec('provider', 'Provider', kind: FieldKind.select, clearable: true, options: _providers),
       ],
       load: (f) => repo.financeDisbursements(userId: f['userId'] as String?, status: f['status'] as String?, provider: f['provider'] as String?),
       row: flowRow(Icons.north_east_rounded, 'Withdrawal'),

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -341,7 +341,7 @@ class _Glyph {
     c.drawPath(glass, white);
     c.save();
     c.clipPath(glass);
-    final top = 0.58;
+    const top = 0.58;
     final liquid = Path()..moveTo(0.1 * s, 0.9 * s);
     const steps = 16;
     for (var k = 0; k <= steps; k++) {

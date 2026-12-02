@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
-import '../../core/theme/brand.dart';
 import '../../core/utils/currencies.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
@@ -66,13 +65,13 @@ class DeveloperBusinessesTab extends ConsumerWidget {
           title: 'Add a business',
           subtitle: 'Its application is started for you. Complete it from the business page.',
           fields: <FieldSpec>[
-            FieldSpec('name', 'Business name', required: true, maxLength: 160),
-            FieldSpec('tradingName', 'Trading name', maxLength: 160),
-            FieldSpec('country', 'Country', kind: FieldKind.countryCode, required: true),
+            const FieldSpec('name', 'Business name', required: true, maxLength: 160),
+            const FieldSpec('tradingName', 'Trading name', maxLength: 160),
+            const FieldSpec('country', 'Country', kind: FieldKind.countryCode, required: true),
             FieldSpec('currency', 'Currency', kind: FieldKind.select, options: currencyOptions),
-            FieldSpec('paymentMethods', 'Payment methods', kind: FieldKind.multiSelect, options: _methods),
-            FieldSpec('contactEmail', 'Contact email', kind: FieldKind.email),
-            FieldSpec('contactPhone', 'Contact phone', kind: FieldKind.phone, maxLength: 20),
+            const FieldSpec('paymentMethods', 'Payment methods', kind: FieldKind.multiSelect, options: _methods),
+            const FieldSpec('contactEmail', 'Contact email', kind: FieldKind.email),
+            const FieldSpec('contactPhone', 'Contact phone', kind: FieldKind.phone, maxLength: 20),
           ],
           run: (_, v) async {
             await repo.applyForBusiness(<String, dynamic>{

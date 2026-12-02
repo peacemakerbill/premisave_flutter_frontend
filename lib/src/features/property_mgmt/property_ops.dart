@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
@@ -447,7 +447,7 @@ class _NoticesTabState extends ConsumerState<NoticesTab> {
           Icons.send_rounded,
           title: 'Send a notice',
           fields: <FieldSpec>[
-            FieldSpec('noticeType', 'Kind of notice', kind: FieldKind.select, required: true, options: noticeTypes),
+            const FieldSpec('noticeType', 'Kind of notice', kind: FieldKind.select, required: true, options: noticeTypes),
             const FieldSpec('title', 'Title', required: true),
             const FieldSpec('content', 'Message', kind: FieldKind.multiline, required: true),
             if (_leases.isNotEmpty) FieldSpec('leaseIds', 'Tenants (by lease)', kind: FieldKind.multiSelect, required: true, options: _leases),
@@ -558,9 +558,11 @@ class _ReportBlockState extends State<_ReportBlock> {
         if (snap.connectionState != ConnectionState.done) {
           return const SkeletonList(count: 1, height: 90, shrink: true);
         }
-        if (snap.hasError) return ErrorState(error: snap.error!, onRetry: () => setState(() {
+        if (snap.hasError) {
+          return ErrorState(error: snap.error!, onRetry: () => setState(() {
               _future = widget.load();
             }));
+        }
         final data = snap.data ?? <String, dynamic>{};
         if (data.isEmpty) return const PCard(child: Text('Nothing to report for this period.'));
         return Column(
@@ -608,8 +610,8 @@ class _BlacklistTabState extends ConsumerState<BlacklistTab> {
           title: 'Blacklist a tenant',
           fields: <FieldSpec>[
             tenantPicker(repo, required: true),
-            FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true),
-            FieldSpec('notes', 'Notes', kind: FieldKind.multiline),
+            const FieldSpec('reason', 'Reason', kind: FieldKind.multiline, required: true),
+            const FieldSpec('notes', 'Notes', kind: FieldKind.multiline),
           ],
           run: (_, v) async {
             await repo.blacklistTenant(tenantId: v['tenantId'] as String, reason: v['reason'] as String, notes: v['notes'] as String?);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_exception.dart';
@@ -202,7 +202,7 @@ class _PromotionFormState extends ConsumerState<PromotionForm> {
           const SizedBox(height: 16),
         ],
         if (until != null) ...<Widget>[
-          InlineMessage(
+          const InlineMessage(
             'This listing is already promoted. Paying again adds the days below to the end of the current promotion. '
             'The photo and headline stay as they are.',
             kind: MessageKind.info,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -203,7 +203,6 @@ class _FormState extends ConsumerState<_Form> {
   bool _saving = false;
   bool _sending = false;
   bool _locating = false;
-  bool _dirty = false;
 
   TechnicianRepository get _repo => ref.read(technicianRepositoryProvider);
 
@@ -228,9 +227,6 @@ class _FormState extends ConsumerState<_Form> {
     _lng = a.baseLongitude;
     _city = a.city;
     _country = a.country;
-    for (final c in <TextEditingController>[_headline, _bio, _years, _business, _address, _radius, _callOut, _hourly]) {
-      c.addListener(() => _dirty = true);
-    }
   }
 
   @override
@@ -274,7 +270,6 @@ class _FormState extends ConsumerState<_Form> {
     setState(() => _saving = true);
     try {
       final a = await _repo.save(_fields());
-      _dirty = false;
       _take(a);
       if (!quiet && mounted) showToast(context, 'Draft saved');
       return true;
@@ -314,7 +309,6 @@ class _FormState extends ConsumerState<_Form> {
       setState(() {
         _lat = p.latitude;
         _lng = p.longitude;
-        _dirty = true;
         if (_address.text.trim().isEmpty) _address.text = 'My current location';
       });
       showToast(context, 'Location set');
@@ -431,7 +425,7 @@ class _FormState extends ConsumerState<_Form> {
     final a = widget.application;
     final meta = widget.meta;
     final ready = _issues.isEmpty;
-    final total = 8;
+    const total = 8;
     final done = (total - _issues.length).clamp(0, total);
     return PageBody(
       bottomPadding: 60,
@@ -460,7 +454,6 @@ class _FormState extends ConsumerState<_Form> {
                   label: Text(c.label),
                   selected: _categories.contains(c.value),
                   onSelected: (on) => setState(() {
-                    _dirty = true;
                     on ? _categories.add(c.value) : _categories.remove(c.value);
                   }),
                 ),
@@ -511,7 +504,6 @@ class _FormState extends ConsumerState<_Form> {
                   _lng = p.longitude;
                   _city = p.city;
                   _country = p.country;
-                  _dirty = true;
                 }),
               ),
               Row(
@@ -580,7 +572,6 @@ class _FormState extends ConsumerState<_Form> {
                 value: _terms,
                 onChanged: (v) => setState(() {
                   _terms = v ?? false;
-                  _dirty = true;
                 }),
                 title: const Text('I confirm that what I wrote is true and the documents are mine. I will do the work I accept, agree prices openly with customers and treat their homes with care.', style: TextStyle(fontSize: 13.5, height: 1.45)),
               ),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc show desktopCapturer, DesktopCapturerSource, SourceType;
 
 import '../../core/widgets/p_tab_bar.dart';

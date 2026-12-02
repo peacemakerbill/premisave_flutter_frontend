@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
@@ -300,7 +300,7 @@ class TenantsTab extends ConsumerStatefulWidget {
 }
 
 class _TenantsTabState extends ConsumerState<TenantsTab> {
-  int _bump = 0;
+  final int _bump = 0;
 
   Future<List<Json>> _load(PropertyRepository repo) async {
     final leases = await repo.ownerLeasesRaw();
@@ -407,7 +407,7 @@ class UnitRentTab extends ConsumerStatefulWidget {
 }
 
 class _UnitRentTabState extends ConsumerState<UnitRentTab> {
-  int _bump = 0;
+  final int _bump = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -457,7 +457,7 @@ class _UnitRentTabState extends ConsumerState<UnitRentTab> {
           title: 'Hold a security deposit',
           fields: <FieldSpec>[
             tenantPicker(repo, required: true),
-            FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
+            const FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
           ],
           run: (_, v) async {
             await repo.holdDeposit(<String, dynamic>{'rentalUnitId': unit, 'tenantId': v['tenantId'], 'amount': _amount(v['amount'])});
@@ -471,7 +471,7 @@ class _UnitRentTabState extends ConsumerState<UnitRentTab> {
           page: (_) => AskThenShow(
             fields: <FieldSpec>[
               tenantPicker(repo, required: true),
-              FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
+              const FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
             ],
             submitLabel: 'Check',
             fetch: (v) => repo.checkUnitRefund(unit, v['tenantId'] as String, _amount(v['amount'])),
@@ -483,8 +483,8 @@ class _UnitRentTabState extends ConsumerState<UnitRentTab> {
           title: 'Refund a deposit',
           fields: <FieldSpec>[
             tenantPicker(repo, required: true),
-            FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
-            FieldSpec('reason', 'Reason', kind: FieldKind.multiline),
+            const FieldSpec('amount', 'Amount (USD)', kind: FieldKind.number, required: true),
+            const FieldSpec('reason', 'Reason', kind: FieldKind.multiline),
           ],
           run: (_, v) async {
             await repo.refundDeposit(<String, dynamic>{'rentalUnitId': unit, 'tenantId': v['tenantId'], 'amount': _amount(v['amount']), 'reason': v['reason']});
@@ -497,9 +497,9 @@ class _UnitRentTabState extends ConsumerState<UnitRentTab> {
           title: 'Send a notice',
           fields: <FieldSpec>[
             tenantPicker(repo, helper: 'Leave empty to notify everyone in the unit.'),
-            FieldSpec('noticeType', 'Kind of notice', kind: FieldKind.select, required: true, options: noticeTypes),
-            FieldSpec('title', 'Title', required: true),
-            FieldSpec('content', 'Message', kind: FieldKind.multiline, required: true),
+            const FieldSpec('noticeType', 'Kind of notice', kind: FieldKind.select, required: true, options: noticeTypes),
+            const FieldSpec('title', 'Title', required: true),
+            const FieldSpec('content', 'Message', kind: FieldKind.multiline, required: true),
           ],
           run: (_, v) async {
             final tenant = v['tenantId'] as String?;

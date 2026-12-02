@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/export/export_assets.dart';
@@ -462,11 +462,11 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         const SizedBox(height: 12),
         TextField(
           controller: _fileName,
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             labelText: 'File name',
             hintText: 'Leave empty to use the suggested name',
             helperText: kIsWeb ? 'You can also change it in the window that opens to choose where to save.' : 'A window opens next, to choose the folder and change the name again.',
-            prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded),
+            prefixIcon: Icon(Icons.drive_file_rename_outline_rounded),
           ),
           textInputAction: TextInputAction.done,
         ),

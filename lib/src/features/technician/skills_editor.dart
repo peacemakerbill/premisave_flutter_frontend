@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -186,7 +186,7 @@ class _SkillsEditorState extends State<SkillsEditor> {
             try {
               await widget.onRemove(s);
             } catch (e) {
-              if (mounted) showApiError(context, e);
+              if (context.mounted) showApiError(context, e);
             }
           }),
         ],

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/brand.dart';
 import '../../../core/utils/formatters.dart';
@@ -178,13 +178,13 @@ class _MetricView extends StatelessWidget {
           style: TextStyle(fontSize: 12.5, height: 1.35, color: Brand.cream.op(0.8)),
         ),
         if (metric.onTap != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text('Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.gold)),
-                const SizedBox(width: 2),
+                SizedBox(width: 2),
                 Icon(Icons.chevron_right_rounded, size: 16, color: Brand.gold),
               ],
             ),

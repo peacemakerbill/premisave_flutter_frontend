@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
@@ -156,10 +156,10 @@ class MoneyFlows {
                     const FieldSpec('amount', 'Amount', kind: FieldKind.number, required: true, helper: 'In the money of the mobile network, shown next.'),
                     const FieldSpec('currency', 'Network currency', required: true, hint: 'GHS', helper: 'The money the mobile network uses.'),
                     const FieldSpec('flutterwaveCountryCode', 'Country dialling code', hint: '233', helper: 'For mobile money.'),
-                    FieldSpec('flutterwaveMobileNetwork', 'Mobile network', hint: 'MTN', helper: 'For mobile money.'),
-                    FieldSpec('flutterwavePaymentOptions', 'Checkout options', hint: 'card,banktransfer', helper: 'Leave empty to show every option.'),
-                    FieldSpec('customerName', 'Your name'),
-                    FieldSpec('customerPhone', 'Your phone', kind: FieldKind.phone),
+                    const FieldSpec('flutterwaveMobileNetwork', 'Mobile network', hint: 'MTN', helper: 'For mobile money.'),
+                    const FieldSpec('flutterwavePaymentOptions', 'Checkout options', hint: 'card,banktransfer', helper: 'Leave empty to show every option.'),
+                    const FieldSpec('customerName', 'Your name'),
+                    const FieldSpec('customerPhone', 'Your phone', kind: FieldKind.phone),
                   ],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'FLUTTERWAVE'}),
                 )),
@@ -216,8 +216,8 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   fields: <FieldSpec>[
                     _kesField,
                     const FieldSpec('phoneNumber', 'Pochi phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true, helper: 'The number must already have a Pochi la Biashara account. Leave empty to use the number saved on your wallet.'),
-                    FieldSpec('remarks', 'Note'),
-                    FieldSpec('occasion', 'Occasion'),
+                    const FieldSpec('remarks', 'Note'),
+                    const FieldSpec('occasion', 'Occasion'),
                   ],
                   call: (v, ref) => repo.disburseToPochi(<String, dynamic>{...v, 'reference': ref}),
                   submit: 'Pay',
@@ -243,9 +243,9 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   fields: <FieldSpec>[
                     _amountField,
                     const FieldSpec('flutterwaveTransferType', 'To', kind: FieldKind.select, required: true, options: <String, String>{'BANK': 'A bank account', 'MOBILE_MONEY': 'A mobile money number'}),
-                    FieldSpec('flutterwaveAccountBank', 'Bank code or network', required: true, hint: 'MTN'),
-                    FieldSpec('flutterwaveAccountNumber', 'Account or phone number', required: true),
-                    FieldSpec('flutterwaveBeneficiaryName', 'Account holder'),
+                    const FieldSpec('flutterwaveAccountBank', 'Bank code or network', required: true, hint: 'MTN'),
+                    const FieldSpec('flutterwaveAccountNumber', 'Account or phone number', required: true),
+                    const FieldSpec('flutterwaveBeneficiaryName', 'Account holder'),
                     const FieldSpec('currency', 'Payout currency', hint: 'GHS', helper: 'The money the account receives. Leave empty to send the amount above.'),
                   ],
                   call: (v, ref) => repo.disburse(<String, dynamic>{...v, 'provider': 'FLUTTERWAVE', 'reference': ref}),

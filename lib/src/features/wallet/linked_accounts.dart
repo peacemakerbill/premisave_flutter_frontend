@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
@@ -859,11 +859,11 @@ class _CardPageDialogState extends State<_CardPageDialog> {
             ),
             const SizedBox(height: 16),
             if (waiting)
-              Row(
+              const Row(
                 children: <Widget>[
-                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)),
-                  const SizedBox(width: 12),
-                  const Expanded(child: Text('Waiting for you to finish. This closes by itself once the card is saved.')),
+                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  SizedBox(width: 12),
+                  Expanded(child: Text('Waiting for you to finish. This closes by itself once the card is saved.')),
                 ],
               ),
             if (_expired)

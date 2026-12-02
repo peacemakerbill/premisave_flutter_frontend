@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/brand.dart';
-import '../../core/theme/palette.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';

@@ -58,6 +58,8 @@ dependencies:
   flutter_webrtc: any
   # Keeps Android screen sharing alive while the app is in the background.
   flutter_background: ^1.3.0+1
+  material_ui: ^1.12.0
+  cupertino_ui: ^1.1.7
 
 dev_dependencies:
   flutter_test:

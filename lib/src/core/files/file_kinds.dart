@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a file is, worked out from its type and name. It decides the preview a chat shows and how the file opens.
 enum FileKind { image, video, audio, pdf, text, word, sheet, slides, archive, other }

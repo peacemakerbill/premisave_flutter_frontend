@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -95,7 +95,15 @@ class _PremisaveAppState extends ConsumerState<PremisaveApp> with WidgetsBinding
       routerConfig: router,
       // Mouse and trackpad can drag lists and tab rows sideways, so nothing off screen is out of reach on desktop and web.
       scrollBehavior: const AppScrollBehavior(),
-      builder: (context, child) => ThemeReveal(key: _reveal, child: CallHost(child: child ?? const SizedBox.shrink())),
+      builder: (context, child) => ThemeReveal(
+        key: _reveal,
+        child: CallHost(
+          // Packages that have not moved to material_ui yet still read the theme and localizations of the old library.
+          // This hands them those. Remove it when the packages have moved.
+          // ignore: deprecated_member_use
+          child: MaterialUiCompatibilityBridge(child: child ?? const SizedBox.shrink()),
+        ),
+      ),
     );
   }
 }

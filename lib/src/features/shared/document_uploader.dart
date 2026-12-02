@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/files/file_chooser.dart';
@@ -294,7 +294,6 @@ class _DocumentUploaderState extends State<DocumentUploader> {
       return;
     }
     final file = chosen;
-    if (file == null) return;
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
       if (mounted) showToast(context, 'That file could not be read. Try another one.', error: true);

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/brand.dart';
@@ -105,7 +105,7 @@ class ApplicationHeader extends ConsumerWidget {
           for (final e in events) _EventRow(e),
           const SizedBox(height: 8),
         ],
-        if (docs.isNotEmpty || events.isNotEmpty) _Title('Details', null),
+        if (docs.isNotEmpty || events.isNotEmpty) const _Title('Details', null),
       ],
     );
   }

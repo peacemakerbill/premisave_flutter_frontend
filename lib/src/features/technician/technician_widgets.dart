@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
@@ -392,7 +392,7 @@ class TechnicianTile extends StatelessWidget {
               MiniFact(ready ? Icons.bolt_rounded : Icons.schedule_rounded, card.readyLabel.isEmpty ? t.availabilityLabel : card.readyLabel, color: ready ? pal.good : context.mutedColor),
               if (t.distanceKm != null) MiniFact(Icons.near_me_outlined, t.distanceKm! < 1 ? 'Under 1 km away' : '${t.distanceKm!.toStringAsFixed(t.distanceKm! < 10 ? 1 : 0)} km away'),
               if (t.place.isNotEmpty && t.distanceKm == null) MiniFact(Icons.place_outlined, t.place),
-              MiniFact(Icons.task_alt_rounded, plural(t.jobsCompleted, 'job') + ' done'),
+              MiniFact(Icons.task_alt_rounded, '${plural(t.jobsCompleted, 'job')} done'),
               if (t.callOutFee != null) MiniFact(Icons.payments_outlined, 'Call-out ${jobMoney(t.callOutFee, t.currency ?? platformCurrency)}'),
               if (t.hourlyRate != null) MiniFact(Icons.timer_outlined, '${jobMoney(t.hourlyRate, t.currency ?? platformCurrency)}/hour'),
             ],
