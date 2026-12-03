@@ -37,6 +37,7 @@ class MessengerSocket {
     '/user/queue/typing',
     '/user/queue/errors',
     '/user/queue/reactions',
+    '/user/queue/locations',
     '/user/queue/status',
     '/user/queue/groups',
     '/user/queue/notifications',

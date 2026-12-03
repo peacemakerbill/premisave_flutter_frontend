@@ -93,6 +93,50 @@ class MessengerRepository {
     return MMessage.fromJson(asMap(await _api.post('/api/messages', body: body)));
   }
 
+  /// Sends a place. Without [liveMinutes] it is a pin that stays where it was sent. With it, the place is a live location that
+  /// follows the sender and ends after that many minutes: keep it going with [updateLiveLocation] and end it with [stopLiveLocation].
+  Future<MMessage> sendLocation({
+    required String chatId,
+    required double latitude,
+    required double longitude,
+    double? accuracy,
+    String? label,
+    String? address,
+    int? liveMinutes,
+    String? replyToMessageId,
+  }) async {
+    final body = <String, dynamic>{
+      'chatId': chatId,
+      'messageType': mTypeApi(MType.location),
+      'latitude': latitude,
+      'longitude': longitude,
+      if (accuracy != null) 'accuracyMeters': accuracy,
+      if (label != null && label.trim().isNotEmpty) 'locationLabel': label.trim(),
+      if (address != null && address.trim().isNotEmpty) 'locationAddress': address.trim(),
+      if (liveMinutes != null && liveMinutes > 0) 'liveMinutes': liveMinutes,
+      if (replyToMessageId != null) 'replyToMessageId': replyToMessageId,
+    };
+    return MMessage.fromJson(asMap(await _api.post('/api/messages', body: body)));
+  }
+
+  /// Moves a live location to where the sender is now. Answers 410 (code LOCATION_SHARE_ENDED) once it has ended.
+  Future<LiveShare?> updateLiveLocation(String messageId, double latitude, double longitude, {double? accuracy}) async =>
+      LiveShare.fromJson(asMap(await _api.put(
+        '/api/messages/${_id(messageId)}/location',
+        body: <String, dynamic>{'latitude': latitude, 'longitude': longitude, if (accuracy != null) 'accuracyMeters': accuracy},
+      )));
+
+  /// Stops sharing now. The last point stays in the chat as a place.
+  Future<LiveShare?> stopLiveLocation(String messageId) async =>
+      LiveShare.fromJson(asMap(await _api.delete('/api/messages/${_id(messageId)}/location')));
+
+  /// The live locations this person is still sharing, so sharing can carry on after the app was closed.
+  Future<List<LiveShare>> myLiveLocations() async =>
+      mapList(await _api.get('/api/messages/location/live/mine')).map(LiveShare.fromJson).whereType<LiveShare>().toList();
+
+  /// The shortest and longest time a live location can be shared for.
+  Future<LiveLimits> liveLimits() async => LiveLimits.fromJson(asMap(await _api.get('/api/messages/settings')));
+
   /// Uploads a file into a chat. Send the result in a message with [send].
   Future<MAttachment> uploadAttachment(String chatId, LocalFile file, {void Function(int sent, int total)? onProgress}) async {
     final form = FormData.fromMap(<String, dynamic>{'chatId': chatId, 'file': await file.toMultipart()});

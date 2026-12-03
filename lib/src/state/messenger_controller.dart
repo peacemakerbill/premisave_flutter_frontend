@@ -10,6 +10,7 @@ import '../data/models/messenger_models.dart';
 import '../data/repositories/messenger_repository.dart';
 import 'providers.dart';
 import 'session_controller.dart';
+import 'live_location_controller.dart';
 import 'sound_settings.dart';
 
 const Object _keep = Object();
@@ -216,6 +217,7 @@ class MessengerController extends Notifier<MessengerState> {
     }
     await refreshChats();
     if (!_started) return;
+    unawaited(ref.read(liveLocationProvider.notifier).resume());
     final socket = MessengerSocket(url: AppConfig.messengerSocketUrl, tokenProvider: _token);
     _socket = socket;
     _events = socket.events.listen(_onEvent);
@@ -228,6 +230,7 @@ class MessengerController extends Notifier<MessengerState> {
 
   void _end() {
     _stop();
+    ref.read(liveLocationProvider.notifier).reset();
     state = const MessengerState();
   }
 
@@ -489,7 +492,7 @@ class MessengerController extends Notifier<MessengerState> {
 
   // ----------------------------------------------------------------- sending
 
-  MMessage _local(String chatId, {required MType type, String content = '', String? fileName, int? fileSize, MMessage? replyTo, List<String> mentions = const <String>[], bool mentionAll = false}) {
+  MMessage _local(String chatId, {required MType type, String content = '', String? fileName, int? fileSize, MMessage? replyTo, List<String> mentions = const <String>[], bool mentionAll = false, MLocation? location}) {
     final me = state.me;
     final key = 'local-${DateTime.now().microsecondsSinceEpoch}';
     final base = MMessage(
@@ -501,6 +504,7 @@ class MessengerController extends Notifier<MessengerState> {
       content: content,
       fileName: fileName,
       fileSize: fileSize,
+      location: location,
       createdAt: DateTime.now(),
       mentionedUserIds: mentions,
       mentionAll: mentionAll,
@@ -557,6 +561,53 @@ class MessengerController extends Notifier<MessengerState> {
     });
   }
 
+  /// Sends a place. With [liveMinutes] it becomes a live location that follows this person for that long, and this device
+  /// starts sending positions for it as soon as the server has accepted it.
+  Future<void> sendLocation(
+    String chatId, {
+    required double latitude,
+    required double longitude,
+    double? accuracy,
+    String? label,
+    String? address,
+    int? liveMinutes,
+    MMessage? replyTo,
+  }) async {
+    final minutes = liveMinutes ?? 0;
+    final live = minutes > 0;
+    final shown = MLocation(
+      latitude: latitude,
+      longitude: longitude,
+      accuracy: accuracy,
+      label: (label ?? '').trim(),
+      address: (address ?? '').trim(),
+      live: live,
+      active: live,
+      expiresAt: live ? DateTime.now().add(Duration(minutes: minutes)) : null,
+      updatedAt: DateTime.now(),
+    );
+    final local = _local(chatId, type: MType.location, content: shown.line, replyTo: replyTo, location: shown);
+    await _deliver(local, (l) async {
+      final saved = await _repo.sendLocation(
+        chatId: chatId,
+        latitude: latitude,
+        longitude: longitude,
+        accuracy: accuracy,
+        label: label,
+        address: address,
+        liveMinutes: live ? minutes : null,
+        replyToMessageId: replyTo?.id,
+      );
+      if (live && (saved.location?.running ?? false)) ref.read(liveLocationProvider.notifier).start(saved);
+      return saved;
+    });
+  }
+
+  /// Puts a live location's new point or its ending into the message it belongs to.
+  void applyLocation(String chatId, String messageId, MLocation location) {
+    _updateMessage(chatId, messageId, (m) => m.copyWith(location: location));
+  }
+
   Future<void> _deliver(MMessage local, Future<MMessage> Function(MMessage local) job) async {
     _jobs[local.id] = job;
     _ensureThread(local.chatId);
@@ -599,7 +650,7 @@ class MessengerController extends Notifier<MessengerState> {
       discard(failed);
       return;
     }
-    _updateMessage(failed.chatId, failed.id, (m) => m.copyWith(status: MDelivery.sending, progress: m.type == MType.text ? null : 0));
+    _updateMessage(failed.chatId, failed.id, (m) => m.copyWith(status: MDelivery.sending, progress: m.hasFile ? 0 : null));
     final current = state.threadOf(failed.chatId).messages.firstWhere((m) => m.id == failed.id, orElse: () => failed);
     await _run(current, job);
   }
@@ -641,6 +692,7 @@ class MessengerController extends Notifier<MessengerState> {
 
   Future<void> deleteForEveryone(MMessage m) async {
     await _repo.deleteForEveryone(m.id);
+    ref.read(liveLocationProvider.notifier).forget(m.id);
     _updateMessage(m.chatId, m.id, (old) => old.copyWith(deleted: true, deletedForEveryone: true, content: ''));
   }
 
@@ -676,6 +728,9 @@ class MessengerController extends Notifier<MessengerState> {
         break;
       case '/user/queue/reactions':
         _onReaction(d);
+        break;
+      case '/user/queue/locations':
+        _onLocation(d);
         break;
       case '/user/queue/status':
         state = state.copyWith(statusRevision: state.statusRevision + 1);
@@ -788,6 +843,15 @@ class MessengerController extends Notifier<MessengerState> {
       });
     }
     _updateMessage(chatId, id, (m) => m.copyWith(reactions: reactions));
+  }
+
+  /// A live location moved or ended in one of the chats. The bubble with that message id moves, and if it was this person's
+  /// own share that ended (its time ran out), this device stops sending positions for it.
+  void _onLocation(Map<String, dynamic> d) {
+    final share = LiveShare.fromJson(d);
+    if (share == null || share.chatId.isEmpty) return;
+    applyLocation(share.chatId, share.messageId, share.location);
+    if (!share.location.running) ref.read(liveLocationProvider.notifier).forget(share.messageId);
   }
 
   /// A notification arrived: reload the list and the bell, and say it once on screen.

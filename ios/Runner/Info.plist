@@ -32,7 +32,7 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Premisave uses your location only when you choose to set it on your profile.</string>
+	<string>Premisave uses your location when you set it on your profile, look for places and directions, or share it in a chat. A live location keeps updating until the time you chose runs out.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Premisave uses the camera for profile pictures and for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -40,6 +40,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>location</string>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app needs access to the photo library to select profile pictures</string>
@@ -70,4 +71,4 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 </dict>
-</plist>
+</plist>

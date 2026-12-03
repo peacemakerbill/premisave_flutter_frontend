@@ -7,6 +7,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/messenger_models.dart';
 import '../../data/repositories/messenger_repository.dart';
 import 'emoji_panel.dart';
+import 'location_share_sheet.dart';
 import 'messenger_common.dart';
 import 'send_preview_dialog.dart';
 
@@ -46,6 +47,7 @@ class MessageComposer extends StatefulWidget {
     super.key,
     required this.onSend,
     required this.onSendFiles,
+    this.onSendLocation,
     this.onTyping,
     this.replyTo,
     this.editing,
@@ -58,6 +60,9 @@ class MessageComposer extends StatefulWidget {
   /// Text, the ids of the people tagged in it, and whether it tags everyone with @all.
   final void Function(String text, List<String> mentionIds, bool mentionAll) onSend;
   final void Function(List<LocalFile> files, String caption) onSendFiles;
+
+  /// A place the person chose to share: where they are, a place from the map, or a live location.
+  final void Function(LocationChoice choice)? onSendLocation;
   final VoidCallback? onTyping;
   final MMessage? replyTo;
   final String? replyAuthor;
@@ -255,12 +260,19 @@ class _MessageComposerState extends State<MessageComposer> {
             ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Photo from gallery'), onTap: () => Navigator.of(ctx).pop('gallery')),
             if (hasCamera) ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take a photo'), onTap: () => Navigator.of(ctx).pop('camera')),
             ListTile(leading: const Icon(Icons.attach_file_rounded), title: const Text('File'), subtitle: const Text('Documents, videos, audio and anything else'), onTap: () => Navigator.of(ctx).pop('file')),
+            if (widget.onSendLocation != null)
+              ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('Location'), subtitle: const Text('Where you are, a place, or share live'), onTap: () => Navigator.of(ctx).pop('location')),
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice == 'location') {
+      final place = await showLocationShareSheet(context);
+      if (place != null && mounted) widget.onSendLocation?.call(place);
+      return;
+    }
     try {
       List<LocalFile> files;
       if (choice == 'file') {

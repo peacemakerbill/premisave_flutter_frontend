@@ -88,6 +88,8 @@ String typeLabel(MType t) {
       return 'File';
     case MType.call:
       return 'Call';
+    case MType.location:
+      return 'Location';
     case MType.text:
     case MType.other:
       return 'Message';
@@ -106,6 +108,8 @@ IconData typeIcon(MType t) {
       return Icons.insert_drive_file_outlined;
     case MType.call:
       return Icons.call_outlined;
+    case MType.location:
+      return Icons.location_on_outlined;
     case MType.text:
     case MType.other:
       return Icons.chat_bubble_outline_rounded;
@@ -115,6 +119,7 @@ IconData typeIcon(MType t) {
 /// One line for the chat list and for reply previews.
 String previewOf(MMessage m) {
   if (m.deletedForEveryone || m.deleted) return 'This message was deleted';
+  if (m.type == MType.location) return m.location?.line ?? typeLabel(m.type);
   if (m.hasFile) return m.content.trim().isEmpty ? typeLabel(m.type) : '${typeLabel(m.type)}: ${m.content.trim()}';
   return m.content.trim();
 }

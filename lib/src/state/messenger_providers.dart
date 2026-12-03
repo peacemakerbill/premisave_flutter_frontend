@@ -59,6 +59,15 @@ final userStatusesProvider = FutureProvider.autoDispose.family<List<StatusPost>,
 /// How many hours a sender can still edit a message, as the server sets it. 0 means editing is off.
 final editWindowProvider = FutureProvider.autoDispose<int>((ref) => ref.watch(messengerRepositoryProvider).editWindowHours());
 
+/// How long a live location may be shared for, as the server sets it. Falls back to 1 minute to 24 hours when it cannot be read.
+final liveLimitsProvider = FutureProvider.autoDispose<LiveLimits>((ref) async {
+  try {
+    return await ref.watch(messengerRepositoryProvider).liveLimits();
+  } catch (_) {
+    return const LiveLimits();
+  }
+});
+
 /// The signed-in person's notifications. Reloads when a new one arrives on the live connection.
 final notificationsProvider = FutureProvider.autoDispose<List<MNotification>>((ref) {
   ref.watch(messengerProvider.select((s) => s.notificationRevision));

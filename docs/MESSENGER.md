@@ -9,6 +9,7 @@ The Messages tab talks to the **premisave-messenger-service**. It is a second ba
 | Chats | Private chats, search, mark as unread, delete a chat, unread badge on the Messages tab |
 | Messages | Send text, reply, edit text or a file's caption within the allowed time, delete for me or for everyone, copy, retry a failed send, search inside a chat, mention people in a group |
 | Reactions | Tap an emoji under a message, or long press for the full emoji list |
+| Locations | Send where you are as a pin that stays, pick a place on the map, or share a live location for a time you choose. See Sharing a location |
 | Files | Photos, videos, audio and documents with a progress ring. Each file shows a preview in the chat, opens inside the app and can be downloaded into a folder you choose (see Files and downloads) |
 | Live | New messages, delivery ticks and read receipts, typing, online and last seen, reactions and group changes all arrive over the socket |
 | Groups | Create, picture, name, description, add and remove members, admins, make someone the owner, leave. An owner must choose a new owner before leaving |
@@ -16,6 +17,31 @@ The Messages tab talks to the **premisave-messenger-service**. It is a second ba
 | Statuses | Text, photo, video and audio statuses for up to a day, view, like, react, comment, who saw it, past statuses |
 | Calls | Voice and video calls from any chat, group calls, call links, screen share, a chat inside the call, host controls, call history |
 | Call recording | A host or co-host records a call. Everyone who was in it can watch the video afterwards. An administrator switches it on or off and sees where the videos are stored |
+
+## Sharing a location
+
+Open the paperclip in a chat and choose **Location**. The sheet shows where you are on a small map and offers three things.
+
+| Choice | What the others get |
+| --- | --- |
+| Send your current location | A pin that stays where you were when you sent it, with the address when it could be found |
+| Pick a place on the map | A pin on the place you chose, with its name and address. It uses the same map picker as the rest of the app |
+| Share live location | Your position moves in the chat until the time you chose runs out. Pick 15 minutes, 1 hour, 8 hours or a time of your own, within what the server allows (`LOCATION_LIVE_MIN_MINUTES` to `LOCATION_LIVE_MAX_MINUTES`, 1 minute to 24 hours by default) |
+
+A shared place shows as a small map in the bubble with its name and address. Tap the map to open it full screen with directions (the Maps screen takes over from there). A live location shows a pulsing blue dot, how long it still has and when it last moved, and keeps moving on the full screen map while you watch.
+
+**Stopping.** The person sharing sees **Stop sharing** on the bubble, on the full screen map and in a strip above the message box while a live location is going. Stopping leaves the last point in the chat as a place. When the time runs out the server ends it by itself and every phone in the chat is told. Deleting the message for everyone also stops it. Starting a new live location in a chat ends the one before it.
+
+**While it runs.** The phone sends a point when you have moved about ten metres and at least five seconds have passed, and one every minute when you stand still. On Android a notification stays up while it is on, and on iPhone the location background mode keeps it going, so it keeps working with the app in the background. In a web browser it works only while the tab is open. The app remembers the live locations it started, so after it is closed and opened again it carries on with the ones still running. If location is turned off or not allowed, the strip above the message box says so.
+
+**Time zones.** The server sends how many seconds are left and how long ago the point moved, so the countdown is right whatever the time zone or clock of the phone.
+
+| File | Job |
+| --- | --- |
+| `lib/src/features/messenger/location_share_sheet.dart` | The sheet: current location, pick a place, live duration, custom time |
+| `lib/src/features/messenger/location_widgets.dart` | The map picture (OpenStreetMap tiles with a pin or live dot), the bubble, the strip above the message box |
+| `lib/src/features/messenger/live_location_screen.dart` | The full screen map of a shared place |
+| `lib/src/state/live_location_controller.dart` | Sends this phone's position for the live locations it started, resumes them, stops them |
 
 ## Files and downloads
 

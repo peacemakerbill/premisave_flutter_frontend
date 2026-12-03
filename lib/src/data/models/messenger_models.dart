@@ -82,7 +82,7 @@ class MUser {
 
 // ---------------------------------------------------------------- messages
 
-enum MType { text, image, video, voice, document, other, call }
+enum MType { text, image, video, voice, document, location, other, call }
 
 MType mTypeOf(Object? v) {
   switch (strOr(v).toUpperCase()) {
@@ -100,6 +100,8 @@ MType mTypeOf(Object? v) {
       return MType.document;
     case 'CALL':
       return MType.call;
+    case 'LOCATION':
+      return MType.location;
     default:
       return MType.other;
   }
@@ -117,6 +119,8 @@ String mTypeApi(MType t) {
       return 'VOICE';
     case MType.document:
       return 'DOCUMENT';
+    case MType.location:
+      return 'LOCATION';
     case MType.other:
     case MType.call:
       return 'TEXT';
@@ -139,6 +143,122 @@ MDelivery mStatusOf(Object? v) {
     default:
       return MDelivery.sent;
   }
+}
+
+/// A place shared in a chat: a pin that stays, or a live location that follows the sender until it ends.
+///
+/// The server sends the time left and the age of the last point as seconds on its own clock, because it sends times with no
+/// zone. They are turned into local moments here, when the message is read, so a countdown is right whatever the
+/// time zone or clock of this device.
+class MLocation {
+  const MLocation({
+    required this.latitude,
+    required this.longitude,
+    this.accuracy,
+    this.label = '',
+    this.address = '',
+    this.live = false,
+    this.active = false,
+    this.expiresAt,
+    this.updatedAt,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  /// Metres of doubt around the point, when the phone said how good the fix was.
+  final double? accuracy;
+
+  /// The name of a place the sender picked, and its address line.
+  final String label;
+  final String address;
+
+  /// True for a live location, whether or not it is still going.
+  final bool live;
+
+  /// True while a live location is going, as the server last said. See [running] for the check against the clock.
+  final bool active;
+
+  /// When a live location ends by itself, on this device's clock.
+  final DateTime? expiresAt;
+
+  /// When the point last moved, on this device's clock.
+  final DateTime? updatedAt;
+
+  factory MLocation.fromJson(Map<String, dynamic> j) {
+    final now = DateTime.now();
+    final live = boolOr(j['live']);
+    final active = live && boolOr(j['active']);
+    final left = intOrNull(j['secondsLeft']);
+    final ago = intOrNull(j['updatedSecondsAgo']);
+    return MLocation(
+      latitude: doubleOrNull(j['latitude']) ?? 0,
+      longitude: doubleOrNull(j['longitude']) ?? 0,
+      accuracy: doubleOrNull(j['accuracyMeters']),
+      label: strOr(j['label']),
+      address: strOr(j['address']),
+      live: live,
+      active: active,
+      expiresAt: active && left != null ? now.add(Duration(seconds: left)) : null,
+      updatedAt: ago == null ? null : now.subtract(Duration(seconds: ago)),
+    );
+  }
+
+  /// A live location that is still being shared, also checked against this device's clock so it ends on time even
+  /// before the server's word arrives.
+  bool get running => live && active && (expiresAt == null || expiresAt!.isAfter(DateTime.now()));
+
+  /// A live location that was going and is not any more.
+  bool get ended => live && !running;
+
+  bool get hasPoint => !(latitude == 0 && longitude == 0);
+
+  /// The name to show: the place's name, or what kind of location it is.
+  String get title => label.isNotEmpty ? label : (live ? 'Live location' : 'Location');
+
+  /// The line the message list and the chat list show, the same text the server keeps as the message content.
+  String get line => live ? 'Live location' : (label.isEmpty ? 'Location' : label);
+
+  MLocation copyWith({double? latitude, double? longitude, double? accuracy, bool? active, DateTime? expiresAt, DateTime? updatedAt}) => MLocation(
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        accuracy: accuracy ?? this.accuracy,
+        label: label,
+        address: address,
+        live: live,
+        active: active ?? this.active,
+        expiresAt: expiresAt ?? this.expiresAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+/// The answer to a live location update or stop, and what arrives on /user/queue/locations: which message, and its place now.
+class LiveShare {
+  const LiveShare({required this.messageId, required this.chatId, required this.senderId, required this.location});
+
+  final String messageId;
+  final String chatId;
+  final String senderId;
+  final MLocation location;
+
+  static LiveShare? fromJson(Map<String, dynamic> j) {
+    final id = strOr(j['messageId']);
+    if (id.isEmpty || j['location'] is! Map) return null;
+    return LiveShare(messageId: id, chatId: strOr(j['chatId']), senderId: strOr(j['senderId']), location: MLocation.fromJson(asMap(j['location'])));
+  }
+}
+
+/// How long a live location may be shared for, as the server sets it.
+class LiveLimits {
+  const LiveLimits({this.minMinutes = 1, this.maxMinutes = 1440});
+
+  final int minMinutes;
+  final int maxMinutes;
+
+  factory LiveLimits.fromJson(Map<String, dynamic> j) => LiveLimits(
+        minMinutes: intOr(j['liveLocationMinMinutes'], 1),
+        maxMinutes: intOr(j['liveLocationMaxMinutes'], 1440),
+      );
 }
 
 class MReply {
@@ -183,6 +303,7 @@ class MMessage {
     this.mimeType,
     this.attachmentId,
     this.call,
+    this.location,
     this.status = MDelivery.sent,
     this.readBy = const <String>[],
     required this.createdAt,
@@ -214,6 +335,9 @@ class MMessage {
 
   /// For a call line (type [MType.call]): how the call went.
   final CallLine? call;
+
+  /// For a shared place (type [MType.location]): where it is, and whether it is still moving.
+  final MLocation? location;
   final MDelivery status;
   final List<String> readBy;
   final DateTime createdAt;
@@ -251,6 +375,7 @@ class MMessage {
       mimeType: str(j['mimeType']),
       attachmentId: str(j['attachmentId']),
       call: j['call'] is Map ? CallLine.fromJson(asMap(j['call'])) : (str(j['callId']) == null ? null : CallLine(callId: strOr(j['callId']))),
+      location: j['location'] is Map ? MLocation.fromJson(asMap(j['location'])) : null,
       status: mStatusOf(j['status']),
       readBy: stringList(j['readBy']),
       createdAt: _when(j['createdAt'] ?? j['timestamp']) ?? DateTime.now(),
@@ -282,6 +407,7 @@ class MMessage {
     double? progress,
     bool clearProgress = false,
     String? attachmentId,
+    MLocation? location,
   }) =>
       MMessage(
         id: id ?? this.id,
@@ -297,6 +423,7 @@ class MMessage {
         mimeType: mimeType,
         attachmentId: attachmentId ?? this.attachmentId,
         call: call,
+        location: location ?? this.location,
         status: status ?? this.status,
         readBy: readBy ?? this.readBy,
         createdAt: createdAt,
@@ -327,6 +454,7 @@ class MMessage {
         fileSize: fileSize,
         mimeType: mimeType,
         attachmentId: attachmentId,
+        location: location,
         status: MDelivery.sending,
         readBy: readBy,
         createdAt: createdAt,
@@ -335,10 +463,10 @@ class MMessage {
         replyToMessageId: replyToMessageId,
         reply: reply,
         localId: localKey,
-        progress: type == MType.text ? null : 0,
+        progress: hasFile ? 0 : null,
       );
 
-  bool get hasFile => type != MType.text && type != MType.other && type != MType.call;
+  bool get hasFile => type != MType.text && type != MType.other && type != MType.call && type != MType.location;
   bool get isPending => localId != null && (status == MDelivery.sending || status == MDelivery.failed);
 
   /// Everyone's reaction count for one emoji.

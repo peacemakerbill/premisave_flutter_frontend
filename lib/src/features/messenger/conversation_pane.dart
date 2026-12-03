@@ -18,6 +18,8 @@ import '../calls/active_call_banner.dart';
 import '../shared/person_widgets.dart';
 import 'emoji_panel.dart';
 import 'file_actions.dart';
+import 'location_share_sheet.dart';
+import 'location_widgets.dart';
 import 'message_bubble.dart';
 import 'message_composer.dart';
 import 'messenger_common.dart';
@@ -132,6 +134,21 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
     WidgetsBinding.instance.addPostFrameCallback((_) => _toLatest());
   }
 
+  void _sendLocation(LocationChoice place) {
+    _controller.sendLocation(
+      widget.chatId,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      accuracy: place.accuracy,
+      label: place.label,
+      address: place.address,
+      liveMinutes: place.liveMinutes,
+      replyTo: _replyTo,
+    );
+    setState(() => _replyTo = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _toLatest());
+  }
+
   Future<void> _saveEdit(String text, List<String> mentions, bool mentionAll) async {
     final m = _editing;
     if (m == null) return;
@@ -206,10 +223,10 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
                   ),
                 ),
               if (!deleted) ListTile(leading: const Icon(Icons.reply_rounded), title: const Text('Reply'), onTap: () => Navigator.of(ctx).pop('reply')),
-              if (!deleted && m.content.trim().isNotEmpty) ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy text'), onTap: () => Navigator.of(ctx).pop('copy')),
+              if (!deleted && m.type != MType.location && m.content.trim().isNotEmpty) ListTile(leading: const Icon(Icons.copy_rounded), title: const Text('Copy text'), onTap: () => Navigator.of(ctx).pop('copy')),
               if (!deleted && m.hasFile && fileUrl != null)
                 ListTile(leading: const Icon(Icons.download_rounded), title: const Text('Download'), onTap: () => Navigator.of(ctx).pop('save')),
-              if (mine && !deleted)
+              if (mine && !deleted && m.type != MType.location)
                 ListTile(
                   leading: Icon(Icons.edit_outlined, color: editable ? null : ctx.mutedColor),
                   title: Text(m.hasFile ? 'Edit caption' : 'Edit', style: editable ? null : TextStyle(color: ctx.mutedColor)),
@@ -430,9 +447,11 @@ class _ConversationPaneState extends ConsumerState<ConversationPane> with Widget
             ],
           ),
         ),
+        LiveShareBanner(chatId: chat.id),
         MessageComposer(
           onSend: _send,
           onSendFiles: _sendFiles,
+          onSendLocation: _sendLocation,
           onTyping: () => _controller.typing(chat.id),
           replyTo: _replyTo,
           replyAuthor: _replyTo == null ? null : (_replyTo!.senderId == myId ? 'yourself' : _replyTo!.senderName),
