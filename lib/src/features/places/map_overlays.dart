@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:latlong2/latlong.dart';
+// latlong2 has its own Path class, which would hide the drawing Path used below.
+import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
