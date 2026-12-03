@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../core/network/api_client.dart';
+import '../models/gateway_models.dart';
 import '../models/json_utils.dart';
 import '../models/listing_models.dart';
 import '../models/wallet_models.dart';
@@ -472,4 +473,27 @@ class WalletRepository {
 
   Future<List<Map<String, dynamic>>> savedGatewayHistory(String provider) async =>
       rows(await _api.get('/admin/gateway-balances/saved/${Uri.encodeComponent(provider)}'));
+  // Payment gateway switches. Customers read the state; staff change it.
+
+  /// Which payment methods work right now, for the deposit and withdraw screens.
+  Future<List<PaymentGateway>> gateways() async => unwrapList(await _api.get('/wallet/gateways')).map(PaymentGateway.new).toList();
+
+  Future<GatewayAdminData> adminGateways() async => GatewayAdminData(unwrapMap(await _api.get('/admin/gateways')));
+
+  Future<PaymentGateway> saveGateway(String code, Map<String, dynamic> body) async =>
+      PaymentGateway(unwrapMap(await _api.put('/admin/gateways/${Uri.encodeComponent(code)}', body: body)));
+
+  /// How many people an email to this audience (RECENT or ALL) would reach.
+  Future<int> gatewayAudience(String code, String scope) async {
+    final m = unwrapMap(await _api.get('/admin/gateways/${Uri.encodeComponent(code)}/audience', query: <String, dynamic>{'scope': scope}));
+    return intOr(m['count']);
+  }
+
+  Future<PaymentGateway> notifyGatewayAgain(String code) async =>
+      PaymentGateway(unwrapMap(await _api.post('/admin/gateways/${Uri.encodeComponent(code)}/notify')));
+
+  Future<List<GatewayEvent>> gatewayEvents({String? gateway, int limit = 40}) async => unwrapList(await _api.get('/admin/gateways/events', query: <String, dynamic>{
+        if (gateway != null) 'gateway': gateway,
+        'limit': limit,
+      })).map(GatewayEvent.new).toList();
 }

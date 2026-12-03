@@ -13,6 +13,7 @@ import '../../state/service_providers.dart';
 import '../shared/service_widgets.dart';
 import '../shared/person_widgets.dart';
 import 'wallet_forms.dart';
+import 'gateway_status.dart';
 import 'wallet_money.dart';
 
 /// Payments: the balance of the wallet, the ways to move money, and the latest activity. Talks to the wallet service.
@@ -116,6 +117,7 @@ class _WalletBody extends ConsumerWidget {
             ],
           ),
         ),
+        const GatewayBanner(padding: EdgeInsets.only(top: 12)),
         if (wallet.frozen)
           const Padding(
             padding: EdgeInsets.only(top: 12),
@@ -131,7 +133,12 @@ class _WalletBody extends ConsumerWidget {
               icon: Icons.add_rounded,
               onPressed: wallet.frozen
                   ? null
-                  : () => showMoneyChooser(context, title: 'Deposit', subtitle: 'Choose how you want to add money.', options: MoneyFlows(context, ref).deposits()),
+                  : () async {
+                      final flows = MoneyFlows(context, ref);
+                      final gateways = await flows.currentGateways();
+                      if (!context.mounted) return;
+                      await showMoneyChooser(context, title: 'Deposit', subtitle: 'Choose how you want to add money.', options: flows.deposits(), deposit: true, gateways: gateways);
+                    },
             ),
             PButton(
               label: 'Send',
@@ -145,7 +152,12 @@ class _WalletBody extends ConsumerWidget {
               kind: PButtonKind.outline,
               onPressed: wallet.frozen
                   ? null
-                  : () => showMoneyChooser(context, title: 'Withdraw', subtitle: 'Choose where the money goes.', options: MoneyFlows(context, ref).withdrawals()),
+                  : () async {
+                      final flows = MoneyFlows(context, ref);
+                      final gateways = await flows.currentGateways();
+                      if (!context.mounted) return;
+                      await showMoneyChooser(context, title: 'Withdraw', subtitle: 'Choose where the money goes.', options: flows.withdrawals(), deposit: false, gateways: gateways);
+                    },
             ),
           ],
         ),

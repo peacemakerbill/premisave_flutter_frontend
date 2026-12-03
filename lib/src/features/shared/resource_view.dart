@@ -10,6 +10,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/json_utils.dart';
 import '../../data/repositories/envelope.dart';
 import '../../data/repositories/messenger_repository.dart' show LocalFile;
+import '../maps/nav_target.dart';
 import 'export_records.dart';
 import 'export_sheet.dart';
 import 'media_viewer.dart';
@@ -950,6 +951,21 @@ class _ItemSheet extends StatelessWidget {
         ],
         (header ?? walletRowHeader)(context, item),
         MapDetail(item, hidden: hidden),
+        // A property, a unit or a tenancy that has a pinned spot can be driven to.
+        if (NavTarget.ofRow(item) case final target?) ...<Widget>[
+          const SizedBox(height: 14),
+          PButton(
+            label: 'Get directions',
+            icon: Icons.directions_rounded,
+            kind: PButtonKind.accent,
+            expand: true,
+            onPressed: () {
+              final root = Navigator.of(context, rootNavigator: true);
+              Navigator.of(context).pop();
+              pushMaps(root, target);
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         ActionBar(
           actions: actions,

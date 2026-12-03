@@ -186,10 +186,45 @@ All the map code lives in `lib/src/features/places/`.
 | `place_map_preview.dart` | The small read-only map on a profile |
 | `place_searcher.dart`, `address_search_field.dart` | The search box and its suggestions list |
 | `place_widgets.dart` | Shared pieces, including `PoweredByGoogle` |
+| `map_overlays.dart` | Markers and route lines, drawn the same on both maps |
+| `../maps/` | The Maps screen, the directions sheet, the navigation banner and bar, and the route arithmetic |
 
 To change which engine a screen uses you do not edit the screen: it only knows `PlaceMapView`. The same goes for a third engine, which would implement `PlaceMapDelegate` and be chosen in `place_map_view.dart`.
 
 On the web, overlays drawn on top of the map (the search box and the zoom buttons) are wrapped in `PointerInterceptor`. Without it the browser sends taps to the map underneath.
+
+## Directions and navigation
+
+The **Maps** menu (`/maps`) is in every role's navigation. It is one screen, `features/maps/maps_screen.dart`, with three states:
+
+| State | What the person sees |
+| --- | --- |
+| Browsing | The search box, filter chips, price pins for the homes in view and the person's own blue dot. Tapping a pin or a search result opens a place card with **Directions**. Pressing and holding the map drops a pin and looks up its address |
+| Directions | A sheet with the start (the person's location, or any place they choose) and the destination, then **Drive**, **Walk** and **Cycle** with their times, up to three routes to pick from, the list of turns, and **Start**. **Transit** opens Google Maps, which has the timetables |
+| Navigating | The next turn and its distance at the top, the turn after it, time left, distance left and arrival time at the bottom. The map follows the person and turns so the road ahead is up. A finger on the map stops it following, and **Recenter** brings it back |
+
+Two screens open it with a place ready: the listing detail (**Get directions** and **View on map**) and the item sheet of any property, unit or tenancy whose record has `latitude` and `longitude`. In code that is `pushMaps(navigator, NavTarget(...))` from `features/maps/nav_target.dart`, or the address `/maps?lat=-1.29&lng=36.82&name=Home` (add `directions=false` to only show the place).
+
+### Where the routes come from
+
+Routes come from an OSRM route server through `data/repositories/directions_repository.dart`. The default is the free public service of the OpenStreetMap community, which has one server for cars, one for bicycles and one for walking. It is fine for development and a modest launch. For real traffic run your own OSRM, or use a provider that speaks the same API, and set `ROUTING_URL`. If the address has `{profile}` in it, the app writes `car`, `bike` or `foot` there. If it does not, one server must answer every kind of travel.
+
+The route finder has its own HTTP client. The app's API client carries the sign in token and must never talk to a third party.
+
+The route finder does not know about traffic or closures, so times are what the roads allow. Navigation is not voice guided yet.
+
+### How navigation decides
+
+All of it is plain arithmetic in `features/maps/geo_math.dart` and `features/maps/nav_session.dart`, with no map involved:
+
+- The person's position is matched to the closest point on the route line. That gives how far along the route they are, and from it the metres left and the next turn.
+- A turn counts as done a few metres before it, so the screen changes to the next one in time to read it.
+- Being more than about 55 metres from the line (more when the position is poor) for six seconds, or a long way from it at once, counts as leaving the route. A new route is asked for from where the person is, at most once every ten seconds.
+- Arriving is being within about 30 metres of the end.
+
+### One set of pins for two maps
+
+`features/places/map_overlays.dart` describes a marker once (`MapMarker`: a pin, a price pill, the person's dot, a small dot or a navigation arrow) and draws it with one painter. OpenStreetMap shows the painter in a widget. Google Maps only takes pictures, so the same painter is drawn into a PNG at the screen's pixel ratio and cached. That is why the two maps look the same, and a new kind of marker is written once.
 
 ## Costs
 
@@ -200,7 +235,7 @@ Google Maps Platform bills per use and gives a free monthly allowance on most pr
 - Keep the **session token** logic, it makes typing a single billable search.
 - Use OpenStreetMap and Photon for development if you like: leave the keys empty.
 
-For a large launch the free public OpenStreetMap tile server and Photon server are meant for modest use. Run your own, or use a provider with an account, and point the app at it with `MAP_TILE_URL` and `GEOCODER_URL`.
+For a large launch the free public OpenStreetMap tile server and Photon server are meant for modest use. Run your own, or use a provider with an account, and point the app at it with `MAP_TILE_URL` and `GEOCODER_URL`. Routes need the same care: set `ROUTING_URL` to your own OSRM server.
 
 ## When something is wrong
 

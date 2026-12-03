@@ -145,13 +145,16 @@ class MapTiles extends StatelessWidget {
 
 /// The credit OpenStreetMap asks every map to show.
 class MapAttribution extends StatelessWidget {
-  const MapAttribution({super.key});
+  const MapAttribution({super.key, this.bottom = 6});
+
+  /// Raise it to clear a sheet that covers the bottom of the map.
+  final double bottom;
 
   @override
   Widget build(BuildContext context) {
     return Positioned(
       right: 6,
-      bottom: 6,
+      bottom: bottom,
       child: GestureDetector(
         onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'), mode: LaunchMode.externalApplication),
         child: Container(

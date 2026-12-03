@@ -4,8 +4,10 @@ import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 import '../../core/theme/brand.dart';
 import '../../core/theme/palette.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/utils/money.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/models/gateway_models.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
 import '../../state/session_controller.dart';
@@ -13,6 +15,7 @@ import '../shared/pickers.dart';
 import '../shared/resource_form.dart';
 import '../shared/resource_view.dart';
 import '../shared/service_widgets.dart';
+import 'gateway_status.dart';
 
 double _amount(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
@@ -22,12 +25,26 @@ String _newReference() => 'app-${DateTime.now().microsecondsSinceEpoch}';
 
 /// One way to move money: a title, a line of help, and what to start when it is picked.
 class MoneyOption {
-  const MoneyOption(this.icon, this.title, this.subtitle, this.start);
+  const MoneyOption(this.icon, this.title, this.subtitle, this.start, {this.gateway});
 
   final IconData icon;
   final String title;
   final String subtitle;
   final Future<void> Function() start;
+
+  /// The payment gateway behind this option (MPESA, STRIPE, PAYPAL, FLUTTERWAVE or NOWPAYMENTS), so the list can say
+  /// when staff have switched it off. Null for options that do not go through a gateway.
+  final String? gateway;
+}
+
+/// The gateway for [option] when it is switched off for this direction, otherwise null.
+PaymentGateway? offGatewayFor(List<PaymentGateway> all, MoneyOption option, {required bool deposit}) {
+  final code = option.gateway;
+  if (code == null) return null;
+  for (final g in all) {
+    if (g.code == code) return g.open(deposit) ? null : g;
+  }
+  return null;
 }
 
 /// Every form behind the wallet's money screens. The Money tab and the Overview buttons both use it, so a deposit or a
@@ -64,6 +81,16 @@ class MoneyFlows {
     ref.invalidate(walletTransactionsProvider);
   }
 
+  /// Which payment methods work right now, read fresh when a deposit or withdraw pop-up opens. When the state cannot be
+  /// read, the last known one is used, and with none every method is offered, because the service refuses a switched-off one anyway.
+  Future<List<PaymentGateway>> currentGateways() async {
+    try {
+      return await ref.refresh(gatewaysProvider.future);
+    } catch (_) {
+      return ref.read(gatewaysProvider).maybeWhen(data: (d) => d, orElse: () => const <PaymentGateway>[]);
+    }
+  }
+
   /// Opens a form, sends it, and then tells the person what the provider answered, with a link when there is one.
   Future<void> flow({
     required String title,
@@ -81,7 +108,13 @@ class MoneyFlows {
       fields: fields,
       submitLabel: submit,
       onSubmit: (values) async {
-        answer = await call(values, reference);
+        try {
+          answer = await call(values, reference);
+        } on ApiException catch (e) {
+          // Staff switched the gateway off after this screen was opened. Read the state again so the list is right.
+          if (e.code == 'GATEWAY_UNAVAILABLE') ref.invalidate(gatewaysProvider);
+          rethrow;
+        }
       },
     );
     if (!ok || !context.mounted) return;
@@ -127,30 +160,30 @@ class MoneyFlows {
     final repo = ref.read(walletRepositoryProvider);
     return <MoneyOption>[
 
-            MoneyOption(Icons.phone_iphone_rounded, 'M-Pesa', 'A prompt comes to your phone', () => flow(
+            MoneyOption(Icons.phone_iphone_rounded, 'M-Pesa', 'A prompt comes to your phone', gateway: 'MPESA', () => flow(
                   title: 'Deposit with M-Pesa',
                   subtitle: 'Leave the phone empty to use the number saved on your wallet.',
                   fields: <FieldSpec>[_kesField, const FieldSpec('phoneNumber', 'M-Pesa phone', kind: FieldKind.phone, hint: '2547...', verifyOwner: true, ownerIs: OwnerIs.you)],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'MPESA'}),
                 )),
-            MoneyOption(Icons.storefront_outlined, 'M-Pesa till', 'Pay from a business till with Express Checkout', () => flow(
+            MoneyOption(Icons.storefront_outlined, 'M-Pesa till', 'Pay from a business till with Express Checkout', gateway: 'MPESA', () => flow(
                   title: 'Deposit from a till',
                   subtitle: 'The prompt goes to the phone registered as the till operator.',
                   fields: <FieldSpec>[_kesField, const FieldSpec('payerTillNumber', 'Till number', required: true)],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'MPESA_TILL'}),
                 )),
-            MoneyOption(Icons.credit_card_rounded, 'Card', 'Charges your saved card', () => flow(
+            MoneyOption(Icons.credit_card_rounded, 'Card', 'Charges your saved card', gateway: 'STRIPE', () => flow(
                   title: 'Deposit by card',
                   subtitle: 'Uses your default saved card. Save one under Linked accounts first.',
                   fields: <FieldSpec>[_amountField],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'STRIPE'}),
                 )),
-            MoneyOption(Icons.account_balance_outlined, 'PayPal', 'Approve the payment on PayPal', () => flow(
+            MoneyOption(Icons.account_balance_outlined, 'PayPal', 'Approve the payment on PayPal', gateway: 'PAYPAL', () => flow(
                   title: 'Deposit with PayPal',
                   fields: <FieldSpec>[_amountField],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'PAYPAL'}),
                 )),
-            MoneyOption(Icons.public_rounded, 'Flutterwave', 'Mobile money and cards across Africa', () => flow(
+            MoneyOption(Icons.public_rounded, 'Flutterwave', 'Mobile money and cards across Africa', gateway: 'FLUTTERWAVE', () => flow(
                   title: 'Deposit with Flutterwave',
                   fields: <FieldSpec>[
                     const FieldSpec('amount', 'Amount', kind: FieldKind.number, required: true, helper: 'In the money of the mobile network, shown next.'),
@@ -163,7 +196,7 @@ class MoneyFlows {
                   ],
                   call: (v, _) => repo.deposit(<String, dynamic>{...v, 'provider': 'FLUTTERWAVE'}),
                 )),
-            MoneyOption(Icons.currency_bitcoin_rounded, 'Crypto', 'Pay with a cryptocurrency', () => flow(
+            MoneyOption(Icons.currency_bitcoin_rounded, 'Crypto', 'Pay with a cryptocurrency', gateway: 'NOWPAYMENTS', () => flow(
                   title: 'Deposit with crypto',
                   fields: const <FieldSpec>[
                     FieldSpec('amount', 'Amount', kind: FieldKind.number, required: true),
@@ -205,13 +238,13 @@ class MoneyFlows {
   List<MoneyOption> withdrawals() {
     final repo = ref.read(walletRepositoryProvider);
     return <MoneyOption>[
-MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified number', () => flow(
+MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified number', gateway: 'MPESA', () => flow(
                   title: 'Withdraw to M-Pesa',
                   fields: <FieldSpec>[_kesField, const FieldSpec('remarks', 'Note')],
                   call: (v, ref) => repo.disburse(<String, dynamic>{...v, 'provider': 'MPESA', 'reference': ref}),
                   submit: 'Withdraw',
                 )),
-            MoneyOption(Icons.storefront_outlined, 'Pay to Pochi la Biashara', 'To any Pochi number', () => flow(
+            MoneyOption(Icons.storefront_outlined, 'Pay to Pochi la Biashara', 'To any Pochi number', gateway: 'MPESA', () => flow(
                   title: 'Pay to Pochi la Biashara',
                   fields: <FieldSpec>[
                     _kesField,
@@ -222,7 +255,7 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   call: (v, ref) => repo.disburseToPochi(<String, dynamic>{...v, 'reference': ref}),
                   submit: 'Pay',
                 )),
-            MoneyOption(Icons.account_balance_outlined, 'Withdraw to PayPal', 'To a PayPal email', () => flow(
+            MoneyOption(Icons.account_balance_outlined, 'Withdraw to PayPal', 'To a PayPal email', gateway: 'PAYPAL', () => flow(
                   title: 'Withdraw to PayPal',
                   fields: <FieldSpec>[
                     _amountField,
@@ -231,14 +264,14 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   call: (v, ref) => repo.disburse(<String, dynamic>{...v, 'provider': 'PAYPAL', 'reference': ref}),
                   submit: 'Withdraw',
                 )),
-            MoneyOption(Icons.account_balance_rounded, 'Withdraw to my bank', 'Through your linked Stripe account', () => flow(
+            MoneyOption(Icons.account_balance_rounded, 'Withdraw to my bank', 'Through your linked Stripe account', gateway: 'STRIPE', () => flow(
                   title: 'Withdraw to my bank',
                   subtitle: 'Needs a bank linked under Linked accounts.',
                   fields: <FieldSpec>[_amountField],
                   call: (v, ref) => repo.disburse(<String, dynamic>{...v, 'provider': 'STRIPE', 'reference': ref}),
                   submit: 'Withdraw',
                 )),
-            MoneyOption(Icons.public_rounded, 'Withdraw with Flutterwave', 'Bank or mobile money', () => flow(
+            MoneyOption(Icons.public_rounded, 'Withdraw with Flutterwave', 'Bank or mobile money', gateway: 'FLUTTERWAVE', () => flow(
                   title: 'Withdraw with Flutterwave',
                   fields: <FieldSpec>[
                     _amountField,
@@ -251,7 +284,7 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
                   call: (v, ref) => repo.disburse(<String, dynamic>{...v, 'provider': 'FLUTTERWAVE', 'reference': ref}),
                   submit: 'Withdraw',
                 )),
-            MoneyOption(Icons.currency_bitcoin_rounded, 'Withdraw crypto', 'To a crypto address', () => flow(
+            MoneyOption(Icons.currency_bitcoin_rounded, 'Withdraw crypto', 'To a crypto address', gateway: 'NOWPAYMENTS', () => flow(
                   title: 'Withdraw crypto',
                   fields: const <FieldSpec>[
                     FieldSpec('amount', 'Amount', kind: FieldKind.number, required: true),
@@ -304,30 +337,115 @@ MoneyOption(Icons.phone_iphone_rounded, 'Withdraw to M-Pesa', 'To your verified 
 class MoneyTab extends ConsumerWidget {
   const MoneyTab({super.key});
 
-  Widget _group(List<MoneyOption> options) => MenuGroup(
-        children: <Widget>[for (final o in options) MenuTile(icon: o.icon, title: o.title, subtitle: o.subtitle, onTap: o.start)],
-      );
+  Widget _group(BuildContext context, List<MoneyOption> options, List<PaymentGateway> gateways, {required bool deposit, List<MoneyOption>? alternatives}) {
+    return MenuGroup(
+      children: <Widget>[
+        for (final o in options)
+          Builder(builder: (context) {
+            final off = offGatewayFor(gateways, o, deposit: deposit);
+            if (off == null) return MenuTile(icon: o.icon, title: o.title, subtitle: o.subtitle, onTap: o.start);
+            return MenuTile(
+              icon: o.icon,
+              title: o.title,
+              subtitle: _offLine(off, deposit),
+              tint: Brand.danger,
+              trailing: const StatusPill('Unavailable', color: Brand.danger, dense: true),
+              onTap: () => showGatewayUnavailable(context, gateway: off, deposit: deposit, options: alternatives ?? options, all: gateways),
+            );
+          }),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final flows = MoneyFlows(context, ref);
+    final gateways = ref.watch(gatewaysProvider).maybeWhen(data: (d) => d, orElse: () => const <PaymentGateway>[]);
+    final deposits = flows.deposits();
+    final withdrawals = flows.withdrawals();
     return PageBody(
       maxWidth: 760,
+      onRefresh: () async => ref.invalidate(gatewaysProvider),
       children: <Widget>[
+        const GatewayBanner(),
         const SectionHeader('Deposit'),
-        _group(flows.deposits()),
+        _group(context, deposits, gateways, deposit: true),
         const SectionHeader('Send and withdraw'),
-        _group(<MoneyOption>[...flows.sends(), ...flows.withdrawals()]),
+        _group(context, <MoneyOption>[...flows.sends(), ...withdrawals], gateways, deposit: false, alternatives: withdrawals),
         const SectionHeader('After you have paid'),
-        _group(flows.confirmations()),
+        _group(context, flows.confirmations(), gateways, deposit: true),
       ],
     );
   }
 }
 
+/// The line under an unavailable option: when it is expected back, or a plain "Unavailable right now".
+String _offLine(PaymentGateway g, bool deposit) {
+  final back = g.reopenAt;
+  if (back != null) return 'Unavailable right now. Back ${gatewayBackText(back)}';
+  return 'Unavailable right now. Tap to see why and what works instead';
+}
+
+/// What a person sees after tapping an option that is switched off: the reason, the message from staff, when it should
+/// be back and the options from [options] that still work. Picking one of those starts it.
+Future<void> showGatewayUnavailable(
+  BuildContext context, {
+  required PaymentGateway gateway,
+  required bool deposit,
+  required List<MoneyOption> options,
+  required List<PaymentGateway> all,
+}) async {
+  final alternatives = <MoneyOption>[];
+  for (final o in options) {
+    final code = o.gateway;
+    if (code == null || code == gateway.code) continue;
+    if (offGatewayFor(all, o, deposit: deposit) != null) continue;
+    alternatives.add(o);
+  }
+  final picked = await showCenteredSheet<MoneyOption>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: GatewayNoticeCard(
+        gateway: gateway,
+        deposit: deposit,
+        children: <Widget>[
+          if (alternatives.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 18),
+            Text(deposit ? 'Add money another way' : 'Send the money another way', style: ctx.display(size: 16, weight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            for (final o in alternatives)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(o.icon, color: ctx.pal.accent),
+                title: Text(o.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(o.subtitle, style: TextStyle(color: ctx.mutedColor, fontSize: 12.5)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(ctx).pop(o),
+              ),
+          ] else
+            const Padding(padding: EdgeInsets.only(top: 14), child: InlineMessage('No other method is available for this right now. Please try again later.')),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close'))),
+        ],
+      ),
+    ),
+  );
+  if (picked != null && context.mounted) await picked.start();
+}
+
 /// A pop-up in the middle of the screen that lists every gateway for a deposit or a withdrawal. Picking one closes the
-/// pop-up and opens that gateway's form.
-Future<void> showMoneyChooser(BuildContext context, {required String title, String? subtitle, required List<MoneyOption> options}) async {
+/// pop-up and opens that gateway's form. A gateway staff switched off is greyed out with its reason; picking it explains
+/// what is going on and offers the methods that still work.
+Future<void> showMoneyChooser(
+  BuildContext context, {
+  required String title,
+  String? subtitle,
+  required List<MoneyOption> options,
+  bool deposit = true,
+  List<PaymentGateway> gateways = const <PaymentGateway>[],
+}) async {
   final picked = await showCenteredSheet<MoneyOption>(
     context: context,
     builder: (ctx) => Padding(
@@ -348,14 +466,20 @@ Future<void> showMoneyChooser(BuildContext context, {required String title, Stri
               shrinkWrap: true,
               children: <Widget>[
                 for (final o in options)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(o.icon, color: ctx.pal.accent),
-                    title: Text(o.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(o.subtitle, style: TextStyle(color: ctx.mutedColor, fontSize: 12.5)),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.of(ctx).pop(o),
-                  ),
+                  Builder(builder: (_) {
+                    final off = offGatewayFor(gateways, o, deposit: deposit);
+                    return Opacity(
+                      opacity: off == null ? 1 : 0.62,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(off == null ? o.icon : Icons.block_rounded, color: off == null ? ctx.pal.accent : Brand.danger),
+                        title: Text(o.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(off == null ? o.subtitle : _offLine(off, deposit), style: TextStyle(color: ctx.mutedColor, fontSize: 12.5)),
+                        trailing: off == null ? const Icon(Icons.chevron_right_rounded) : const StatusPill('Unavailable', color: Brand.danger, dense: true),
+                        onTap: () => Navigator.of(ctx).pop(o),
+                      ),
+                    );
+                  }),
               ],
             ),
           ),
@@ -363,5 +487,11 @@ Future<void> showMoneyChooser(BuildContext context, {required String title, Stri
       ),
     ),
   );
-  if (picked != null && context.mounted) await picked.start();
+  if (picked == null || !context.mounted) return;
+  final off = offGatewayFor(gateways, picked, deposit: deposit);
+  if (off != null) {
+    await showGatewayUnavailable(context, gateway: off, deposit: deposit, options: options, all: gateways);
+    return;
+  }
+  await picked.start();
 }

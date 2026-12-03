@@ -24,6 +24,7 @@ class AppConfig {
   static const String _envAiUrl = String.fromEnvironment('AI_URL');
   static const String _envGeocoderUrl = String.fromEnvironment('GEOCODER_URL');
   static const String _envMapTileUrl = String.fromEnvironment('MAP_TILE_URL');
+  static const String _envRoutingUrl = String.fromEnvironment('ROUTING_URL');
   static const String _envMapsAndroid = String.fromEnvironment('GOOGLE_MAPS_ANDROID_KEY');
   static const String _envMapsIos = String.fromEnvironment('GOOGLE_MAPS_IOS_KEY');
   static const String _envMapsWeb = String.fromEnvironment('GOOGLE_MAPS_WEB_KEY');
@@ -38,6 +39,15 @@ class AppConfig {
   /// Map tile template. The default is the free OpenStreetMap server, which has a fair use policy.
   /// For a large launch use a tile provider with an account and set MAP_TILE_URL.
   static String get mapTileUrl => _envMapTileUrl.isEmpty ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : _envMapTileUrl;
+
+  /// Route finder. The default is the free public OSRM service run by the OpenStreetMap community in Germany, which has one
+  /// server per way of travel and is meant for modest traffic. For a large launch run your own OSRM and set ROUTING_URL. Write
+  /// {profile} where car, bike or foot goes (a server per profile) or leave it out for a server that answers every profile.
+  static String routingUrl(String profile) {
+    final template = _envRoutingUrl.isEmpty ? 'https://routing.openstreetmap.de/routed-{profile}' : _envRoutingUrl;
+    final u = template.replaceAll('{profile}', profile);
+    return u.endsWith('/') ? u.substring(0, u.length - 1) : u;
+  }
 
   /// True where Google's map component exists: Android, iOS and the web. It has no Linux, Windows or macOS version.
   static bool get googleMapsSupported => kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;

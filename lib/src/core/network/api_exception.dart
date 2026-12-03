@@ -96,6 +96,9 @@ class ApiException implements Exception {
         code = extra['code']?.toString();
         next = extra['next']?.toString();
       }
+      // A service may put its code beside the message, as the wallet does for GATEWAY_UNAVAILABLE.
+      code ??= data['code']?.toString();
+      next ??= data['next']?.toString();
       final errors = data['errors'];
       if (errors is Map) {
         fields = errors.map((k, v) => MapEntry(k.toString(), v.toString()));

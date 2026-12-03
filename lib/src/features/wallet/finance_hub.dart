@@ -16,6 +16,7 @@ import '../shared/sort_bar.dart';
 import 'admin_wallet_view.dart';
 import 'callbacks_view.dart';
 import 'flow_card.dart';
+import 'gateway_control.dart';
 import 'merchant_review.dart';
 import 'operation_result.dart';
 
@@ -45,6 +46,7 @@ class FinanceHub extends StatelessWidget {
         HubTab('To resolve', Icons.rule_rounded, (_) => const ReconciliationTab()),
         HubTab('M-Pesa', Icons.phone_iphone_rounded, (_) => const MpesaOperationsTab()),
         HubTab('Callbacks', Icons.sync_alt_rounded, (_) => const CallbacksTab()),
+        HubTab('Payment methods', Icons.toggle_on_outlined, (_) => const GatewayControlTab()),
         HubTab('Gateways', Icons.hub_outlined, (_) => const GatewaysTab()),
         HubTab('Rates', Icons.currency_exchange_rounded, (_) => const RatesTab()),
         HubTab('Merchants', Icons.storefront_outlined, (_) => const MerchantReviewTab()),

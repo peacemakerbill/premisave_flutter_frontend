@@ -27,6 +27,9 @@ class NavDest {
 const NavDest _home = NavDest('/home', 'Home', Icons.home_outlined, Icons.home_rounded, <String>['/application', '/technician-application']);
 const NavDest _explore = NavDest('/explore', 'Explore', Icons.explore_outlined, Icons.explore_rounded);
 
+/// Maps for every role: search any place, see homes on the map, get directions and navigate.
+const NavDest _maps = NavDest('/maps', 'Maps', Icons.map_outlined, Icons.map_rounded);
+
 /// Staff: every application, with a tab for technicians and one for home owners.
 const NavDest _queue = NavDest(
     '/staff', 'Applications', Icons.fact_check_outlined, Icons.fact_check_rounded, <String>['/technician-review']);
@@ -74,6 +77,8 @@ NavDest _destinationFor(AppTab tab) {
       return _home;
     case AppTab.explore:
       return _explore;
+    case AppTab.maps:
+      return _maps;
     case AppTab.bookings:
       return _bookings;
     case AppTab.wallet:

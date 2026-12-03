@@ -69,6 +69,7 @@ On a real phone `localhost` means the phone itself, so set `BASE_URL` to your co
 | `GOOGLE_MAPS_WEB_KEY` | Public key for the web, restricted to your site's addresses (HTTP referrers) and the Maps JavaScript API | The web uses OpenStreetMap |
 | `GEOCODER_URL` | An address search server compatible with Photon | The free public `https://photon.komoot.io`, meant for modest traffic |
 | `MAP_TILE_URL` | A tile template such as `https://tiles.example.com/{z}/{x}/{y}.png` | The free OpenStreetMap server, which has a fair use policy |
+| `ROUTING_URL` | An OSRM route server, such as `https://routing.example.com`. Write `{profile}` in it (for example `https://routing.example.com/routed-{profile}`) if car, bike and foot each have their own server | The free public OSRM servers at `routing.openstreetmap.de`, which have a fair use policy |
 
 Linux, Windows and macOS always use OpenStreetMap, because Google has no map component for them. For a large launch, use a tile provider and a search server with an account, and set the last two keys. How to create and restrict the Google keys is in [docs/MAPS_AND_PLACES.md](../../docs/MAPS_AND_PLACES.md).
 

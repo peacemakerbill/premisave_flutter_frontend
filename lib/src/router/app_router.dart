@@ -12,6 +12,7 @@ import '../features/account/profile_screen.dart';
 import '../features/account/profile_views_screen.dart';
 import '../features/account/settings_screen.dart';
 import '../features/admin/admin_call_settings_screen.dart';
+import '../features/wallet/gateway_control.dart';
 import '../features/admin/admin_security_screen.dart';
 import '../features/admin/admin_services_screen.dart';
 import '../features/admin/admin_settings_screen.dart';
@@ -39,6 +40,8 @@ import '../features/home/home_screen.dart';
 import '../features/home/module_pages.dart';
 import '../features/overview/role_overview_page.dart';
 import '../features/listings/explore_screen.dart';
+import '../features/maps/maps_screen.dart';
+import '../features/maps/nav_target.dart';
 import '../features/listings/listing_manage.dart';
 import '../features/moderation/moderation_hub.dart';
 import '../features/property_mgmt/property_hub.dart';
@@ -241,6 +244,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(path: '/explore', pageBuilder: (_, s) => tabPage(s, const ExploreScreen())),
+          // /maps, or /maps?lat=-1.29&lng=36.82&name=Home to open on a place (add directions=false to only show it).
+          GoRoute(
+            path: '/maps',
+            pageBuilder: (_, s) {
+              final q = s.uri.queryParameters;
+              final target = NavTarget.ofRow(<String, dynamic>{'latitude': q['lat'], 'longitude': q['lng'], 'name': q['name']});
+              return tabPage(s, MapsScreen(key: ValueKey<String>(s.uri.toString()), destination: target, directions: q['directions'] != 'false'));
+            },
+          ),
           GoRoute(path: '/more', pageBuilder: (_, s) => tabPage(s, const MorePage())),
           GoRoute(path: '/ai', pageBuilder: (_, s) => tabPage(s, const AiScreen())),
           GoRoute(path: '/bookings', pageBuilder: (_, s) => tabPage(s, const ClientBookingsHub())),
@@ -340,6 +352,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/admin/security', pageBuilder: (_, s) => tabPage(s, const AdminSecurityScreen())),
           GoRoute(path: '/admin/settings', pageBuilder: (_, s) => tabPage(s, const AdminSettingsScreen())),
           GoRoute(path: '/admin/calls', pageBuilder: (_, s) => detailPage(s, const AdminCallSettingsScreen())),
+          GoRoute(path: '/admin/gateways', pageBuilder: (_, s) => detailPage(s, const GatewayControlScreen())),
           GoRoute(
             path: '/admin/services',
             pageBuilder: (_, s) => detailPage(s, const AdminServicesScreen()),

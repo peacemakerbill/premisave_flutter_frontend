@@ -41,6 +41,17 @@ class AdminSettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SectionHeader('Payments'),
+          MenuGroup(
+            children: <Widget>[
+              MenuTile(
+                icon: Icons.toggle_on_outlined,
+                title: 'Payment methods',
+                subtitle: 'Switch M-Pesa, PayPal, cards, Flutterwave and crypto off or on when a provider has a problem, and tell customers.',
+                onTap: () => context.push('/admin/gateways'),
+              ),
+            ],
+          ),
           const SectionHeader('Calls'),
           MenuGroup(
             children: <Widget>[

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/c2b_models.dart';
 import '../data/models/developer_models.dart';
+import '../data/models/gateway_models.dart';
 import '../data/models/listing_models.dart';
 import '../data/models/property_models.dart';
 import '../data/models/wallet_models.dart';
@@ -25,6 +26,14 @@ final depositHistoryProvider =
 
 final withdrawalHistoryProvider =
     FutureProvider.autoDispose<List<DisbursementRecord>>((ref) => ref.watch(walletRepositoryProvider).withdrawals());
+
+/// Which payment methods work right now. The wallet and the deposit and withdraw pop-ups read it.
+final gatewaysProvider = FutureProvider.autoDispose<List<PaymentGateway>>((ref) => ref.watch(walletRepositoryProvider).gateways());
+
+/// What staff see on the payment methods screen.
+final adminGatewaysProvider = FutureProvider.autoDispose<GatewayAdminData>((ref) => ref.watch(walletRepositoryProvider).adminGateways());
+
+final gatewayEventsProvider = FutureProvider.autoDispose<List<GatewayEvent>>((ref) => ref.watch(walletRepositoryProvider).gatewayEvents());
 
 // ------------------------------------------------------------------ listings
 

@@ -13,6 +13,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/models/listing_models.dart';
 import '../../state/providers.dart';
 import '../../state/service_providers.dart';
+import '../maps/nav_target.dart';
 import '../shared/service_widgets.dart';
 import 'listing_widgets.dart';
 
@@ -259,6 +260,10 @@ class _ListingDetailState extends ConsumerState<ListingDetail> {
           const SizedBox(height: 14),
           InlineMessage('Cancellation: ${sentence(l.cancellationPolicy)}.'),
         ],
+        if (l.hasPin) ...<Widget>[
+          const SizedBox(height: 16),
+          _DirectionsRow(listing: l),
+        ],
         const SizedBox(height: 18),
         if (widget.readOnly)
           const SizedBox.shrink()
@@ -266,6 +271,48 @@ class _ListingDetailState extends ConsumerState<ListingDetail> {
           PButton(label: 'Choose dates and book', icon: Icons.event_available_outlined, expand: true, loading: _busy, onPressed: _book)
         else
           PButton(label: "I'm interested", icon: Icons.favorite_border_rounded, expand: true, loading: _busy, onPressed: _interest),
+      ],
+    );
+  }
+}
+
+/// "Get directions" and "View on map" for a listing the owner has pinned.
+class _DirectionsRow extends StatelessWidget {
+  const _DirectionsRow({required this.listing});
+
+  final ListingModel listing;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = NavTarget.ofListing(listing);
+    if (target == null) return const SizedBox.shrink();
+    // The sheet sits over the page. Close it first, then open the map over the page underneath.
+    final root = Navigator.of(context, rootNavigator: true);
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: PButton(
+            label: 'Get directions',
+            icon: Icons.directions_rounded,
+            kind: PButtonKind.accent,
+            onPressed: () {
+              Navigator.of(context).pop();
+              pushMaps(root, target);
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: PButton(
+            label: 'View on map',
+            icon: Icons.map_outlined,
+            kind: PButtonKind.outline,
+            onPressed: () {
+              Navigator.of(context).pop();
+              pushMaps(root, target, directions: false);
+            },
+          ),
+        ),
       ],
     );
   }

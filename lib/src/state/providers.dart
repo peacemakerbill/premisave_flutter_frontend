@@ -23,6 +23,7 @@ import '../data/repositories/storage_repository.dart';
 import '../data/repositories/contact_repository.dart';
 import '../data/repositories/messenger_repository.dart';
 import '../data/repositories/place_repository.dart';
+import '../data/repositories/directions_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/security_repository.dart';
 import '../data/repositories/social_repository.dart';
@@ -39,6 +40,8 @@ final profileRepositoryProvider =
     Provider<ProfileRepository>((ref) => ProfileRepository(ref.watch(apiClientProvider)));
 
 final placeRepositoryProvider = Provider<PlaceRepository>((ref) => PlaceRepository(ref.watch(apiClientProvider)));
+
+final directionsRepositoryProvider = Provider<DirectionsRepository>((ref) => DirectionsRepository());
 
 final socialRepositoryProvider = Provider<SocialRepository>((ref) => SocialRepository(ref.watch(apiClientProvider)));
 

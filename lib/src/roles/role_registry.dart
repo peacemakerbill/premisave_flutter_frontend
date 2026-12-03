@@ -8,6 +8,7 @@ import 'role.dart';
 enum AppTab {
   home,
   explore,
+  maps,
   bookings,
   wallet,
   listings,
@@ -42,7 +43,7 @@ class RoleSpec {
 }
 
 const RoleSpec _client = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.explore, AppTab.bookings, AppTab.wallet, AppTab.repairs, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.explore, AppTab.maps, AppTab.bookings, AppTab.wallet, AppTab.repairs, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
   capabilities: <Capability>{
     Capability.exploreProperties,
     Capability.useClientWorkspace,
@@ -55,7 +56,7 @@ const RoleSpec _client = RoleSpec(
 );
 
 const RoleSpec _homeOwner = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.listings, AppTab.property, AppTab.repairs, AppTab.wallet, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.listings, AppTab.maps, AppTab.property, AppTab.repairs, AppTab.wallet, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
   capabilities: <Capability>{
     Capability.viewHomeOwnerApplication,
     Capability.useWallet,
@@ -66,7 +67,7 @@ const RoleSpec _homeOwner = RoleSpec(
 );
 
 const RoleSpec _operations = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.finance, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.maps, AppTab.finance, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
   capabilities: <Capability>{
     Capability.reviewApplications,
     Capability.approveTechnicians,
@@ -80,6 +81,7 @@ const RoleSpec _finance = RoleSpec(
   tabs: <AppTab>[
     AppTab.home,
     AppTab.applications,
+    AppTab.maps,
     AppTab.finance,
     AppTab.moderation,
     AppTab.messages, AppTab.ai,
@@ -97,13 +99,13 @@ const RoleSpec _finance = RoleSpec(
 );
 
 const RoleSpec _support = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.applications, AppTab.maps, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
   capabilities: <Capability>{Capability.reviewApplications, Capability.lookupAccounts},
   overviewTitle: 'Support overview',
 );
 
 const RoleSpec _technician = RoleSpec(
-  tabs: <AppTab>[AppTab.home, AppTab.work, AppTab.wallet, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
+  tabs: <AppTab>[AppTab.home, AppTab.work, AppTab.maps, AppTab.wallet, AppTab.messages, AppTab.ai, AppTab.people, AppTab.account],
   capabilities: <Capability>{Capability.workAsTechnician, Capability.useWallet},
   overviewTitle: 'Technician dashboard',
 );
@@ -112,6 +114,7 @@ const RoleSpec _admin = RoleSpec(
   tabs: <AppTab>[
     AppTab.home,
     AppTab.applications,
+    AppTab.maps,
     AppTab.users,
     AppTab.finance,
     AppTab.moderation,

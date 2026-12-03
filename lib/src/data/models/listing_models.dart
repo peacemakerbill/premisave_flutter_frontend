@@ -17,6 +17,8 @@ class ListingModel {
         city = str(j['city']),
         country = str(j['country']),
         address = str(j['address']),
+        latitude = doubleOrNull(j['latitude']),
+        longitude = doubleOrNull(j['longitude']),
         ownerId = str(j['ownerId']),
         mainImageUrl = str(j['mainImageUrl']),
         imageUrls = stringList(j['imageUrls']),
@@ -45,6 +47,10 @@ class ListingModel {
   final String? city;
   final String? country;
   final String? address;
+
+  /// The pinned spot on the map, when the owner placed one.
+  final double? latitude;
+  final double? longitude;
   final String? ownerId;
   final String? mainImageUrl;
   final List<String> imageUrls;
@@ -55,6 +61,8 @@ class ListingModel {
   final List<String> amenities;
   final String? cancellationPolicy;
   final DateTime? createdAt;
+
+  bool get hasPin => latitude != null && longitude != null && latitude!.abs() <= 90 && longitude!.abs() <= 180 && !(latitude == 0 && longitude == 0);
 
   bool get isShortStay => category == 'SHORT_TERM_RENTAL';
 
